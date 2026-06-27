@@ -1,0 +1,2847 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C5 911 - Panel Operativo en Tiempo Real</title>
+
+    <style>
+        :root {
+            --bg-global: #0f172a;
+            --bg-card: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #cbd5e1;
+            --spm-color: #1e40af;
+            --pc-color: #15803d;
+            --trvm-color: #ca8a04;
+
+            /* Estados */
+            --en-turno: #10b981;
+            --fuera-turno: #ef4444;
+            --mando-color: #2563eb;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background : #e9e9e9;
+            background-attachment: fixed;
+            color: var(--text-main);
+            padding-bottom: 60px;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+            background-size: 34px 34px;
+            opacity: .24;
+            z-index: -1;
+        }
+
+        .navbar {
+            background: rgba(255, 255, 255, 0.92);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.75);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
+            backdrop-filter: blur(12px);
+        }
+
+        .navbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        /* FORMULARIO DINÁMICO */
+        .form-panel {
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 32px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .form-panel h3 {
+            margin: 0 0 16px 0;
+            font-size: 14px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            align-items: end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        input,
+        select {
+            background-color: #f8fafc;
+            color: var(--text-main);
+            border: 1px solid #cbd5e1;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+
+        .btn-submit {
+            background-color: #0f172a;
+            color: white;
+            border: none;
+            padding: 11px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            height: 41px;
+            font-size: 17px;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        .btn-submit:hover {
+            background-color: #1e293b;
+        }
+
+        .btn-cancelar {
+            background-color: #64748b;
+            margin-right: 8px;
+            font-size: 20px;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        .btn-cancelar:hover {
+            background-color: #475569;
+        }
+
+        .btn-json {
+            background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+            color: #ffffff;
+            border: none;
+            padding: 11px 16px;
+            border-radius: 8px;
+            font-weight: 800;
+            cursor: pointer;
+            height: 41px;
+            box-shadow: 0 6px 14px rgba(15, 118, 110, 0.24);
+            white-space: nowrap;
+        }
+
+        .btn-json:hover {
+            background: linear-gradient(135deg, #115e59 0%, #0d9488 100%);
+            transform: translateY(-1px);
+        }
+
+        .btn-json:active {
+            transform: scale(0.98);
+        }
+
+        .btn-json-import {
+            background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+            box-shadow: 0 6px 14px rgba(124, 58, 237, 0.24);
+        }
+
+        .btn-json-import:hover {
+            background: linear-gradient(135deg, #6d28d9 0%, #9333ea 100%);
+        }
+
+
+        .btn-json-folder {
+            background: linear-gradient(135deg, #ca8a04 0%, #eab308 100%);
+            box-shadow: 0 6px 14px rgba(202, 138, 4, 0.24);
+        }
+
+        .btn-json-folder:hover {
+            background: linear-gradient(135deg, #a16207 0%, #ca8a04 100%);
+        }
+
+        .json-route-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+            flex: 1 1 100%;
+        }
+
+        .json-route-input {
+            flex: 1 1 260px;
+            min-width: 220px;
+            height: 41px;
+            box-sizing: border-box;
+            background: #ffffff;
+            border: 1px solid #94a3b8;
+            border-radius: 8px;
+            color: #0f172a;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 10px 12px;
+            cursor: pointer;
+        }
+
+        .json-route-input::placeholder {
+            color: #64748b;
+            font-weight: 700;
+        }
+
+
+        .action-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .btn-json-toggle {
+            background: linear-gradient(135deg, #334155 0%, #0f172a 100%);
+            color: #ffffff;
+            border: none;
+            padding: 11px 16px;
+            border-radius: 8px;
+            font-weight: 900;
+            cursor: pointer;
+            height: 41px;
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.24);
+            white-space: nowrap;
+            transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+        }
+
+        .btn-json-toggle:hover {
+            background: linear-gradient(135deg, #1e293b 0%, #020617 100%);
+            transform: translateY(-1px);
+        }
+
+        .btn-json-toggle.active {
+            background: linear-gradient(135deg, #0369a1 0%, #0f766e 100%);
+            box-shadow: 0 8px 18px rgba(3, 105, 161, 0.28);
+        }
+
+        .json-actions-panel {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            padding: 6px;
+            border-radius: 10px;
+            background: rgba(248, 250, 252, 0.96);
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+            animation: panelJSONIn .18s ease-out;
+        }
+
+        .json-actions-panel.visible {
+            display: flex;
+        }
+
+        @keyframes panelJSONIn {
+            from {
+                opacity: 0;
+                transform: translateY(-5px) scale(.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @media (max-width: 640px) {
+            .action-toolbar,
+            .json-actions-panel {
+                width: 100%;
+            }
+
+            .action-toolbar > button,
+            .json-actions-panel > button,
+            .json-route-input,
+            .json-route-row {
+                flex: 1 1 100%;
+                width: 100%;
+            }
+        }
+
+        /* TABLERO */
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+            gap: 24px;
+        }
+
+        .column-corp {
+            background: rgb(255, 255, 255);
+            border: 1px solid rgb(46, 46, 46);
+            border-radius: 16px;
+            padding: 14px;
+            backdrop-filter: blur(8px);
+        }
+
+        .column-header {
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            font-size: 15px;
+            font-weight: 900;
+            border-radius: 12px;
+            border-bottom: none;
+            background: rgba(255, 255, 255, 0.92);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+            letter-spacing: 0.3px;
+        }
+
+        .column-header.spm {
+            color: #ffffff;
+            border-left: 6px solid #1e40af;
+        }
+
+        .column-header.pc {
+            color: #15803d;
+            border-left: 6px solid #15803d;
+        }
+
+        .column-header.trvm {
+            color: #ca8a04;
+            border-left: 6px solid #ca8a04;
+        }
+
+        .column-header::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(120deg, rgba(255, 255, 255, .20), transparent 36%, rgba(255, 255, 255, .08));
+            pointer-events: none;
+        }
+
+        .column-header.spm {
+            background: linear-gradient(135deg, #0b2a68 0%, #1d4ed8 58%, #60a5fa 100%);
+            border-left: 6px solid #93c5fd;
+        }
+
+        .column-header.pc {
+            background: linear-gradient(135deg, #064e3b 0%, #15803d 58%, #22c55e 100%);
+            border-left: 6px solid #bbf7d0;
+            color: #ffffff !important;
+        }
+
+        .column-header.trvm {
+            background: linear-gradient(135deg, #854d0e 0%, #eab308 58%, #fde047 100%);
+            border-left: 6px solid #fef08a;
+            color: rgba(255, 255, 255, 0.836) !important;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
+        }
+
+        /* TABS */
+        .segmented-control {
+            display: flex;
+            background: rgba(226, 232, 240, 0.82);
+            padding: 3px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+            border: 1px solid rgba(255, 255, 255, .35);
+        }
+
+        .segment-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            padding: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .segment-btn.active {
+            background: #ffffff;
+            color: var(--text-main);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        /* SEPARADORES DE ESTADO Y GRUPOS */
+        .group-wrapper {
+            margin-top: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .group-header {
+            font-size: 11px;
+            font-weight: 700;
+            background: rgba(15, 23, 42, 0.08);
+            color: #1e293b;
+            padding: 8px 12px;
+            border-radius: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .group-header.active-group {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .group-header.inactive-group {
+            background: #fee2e2;
+            color: #991b1b;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .btn-toggle-view {
+            background: rgba(239, 68, 68, 0.2);
+            border: none;
+            color: #991b1b;
+            font-weight: bold;
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .collapsible-content {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .collapsible-content.collapsed {
+            display: none !important;
+        }
+
+        /* Imagen del grupo */
+        .group-visual-banner {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            object-position: center;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            display: block;
+            border: 1px solid rgba(15, 23, 42, 0.15);
+            background: #ffffff;
+        }
+
+        .group-visual-banner.base-banner {
+            height: 150px;
+            object-fit: cover;
+            object-position: center;
+        }
+
+        .group-visual-banner.unit-banner {
+            height: 150px;
+            object-fit: cover;
+            object-position: center;
+            background: #ffffff;
+        }
+
+        /* TARJETAS INTERACTIVAS */
+        .list-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0px;
+        }
+
+        .data-card {
+            background: var(--bg-card);
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 16px;
+            position: relative;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+            margin-bottom: 8px;
+        }
+
+        /* BORDE SUPERIOR POR SEXO DEL ELEMENTO
+           Mujer = rosa / Hombre = azul.
+           Solo se pinta la parte de arriba de la tarjeta. */
+        .data-card.sexo-mujer {
+            border-top: 3px solid #ec4899 !important;
+            box-shadow: 0 -2px 0 rgba(236, 72, 153, 0.12), 0 8px 18px rgba(236, 72, 153, 0.10);
+        }
+
+        .data-card.sexo-hombre {
+            border-top: 3px solid #2563eb !important;
+            box-shadow: 0 -2px 0 rgba(37, 99, 235, 0.12), 0 8px 18px rgba(37, 99, 235, 0.10);
+        }
+
+        .status-badge.sexo-badge {
+            border: 1px solid transparent;
+            font-weight: 800;
+        }
+
+        .status-badge.sexo-badge.sexo-mujer {
+            background: #fce7f3;
+            color: #be185d;
+            border-color: #f9a8d4;
+        }
+
+        .status-badge.sexo-badge.sexo-hombre {
+            background: #dbeafe;
+            color: #1d4ed8;
+            border-color: #93c5fd;
+        }
+
+        /* Badges de Turno y Guardia */
+        .status-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            margin-right: 4px;
+        }
+
+        .status-badge.en-turno {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-badge.fuera-turno {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status-badge.mando-badge {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+
+        .guardia-badge {
+            background-color: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+
+        .area-badge {
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fde68a;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin: 0 0 4px 0;
+            padding-right: 50px;
+        }
+
+        .card-meta {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin: 2px 0;
+        }
+
+        .card-actions {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-card-action {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            color: #94a3b8;
+            padding: 2px;
+        }
+
+        .btn-card-action.edit:hover {
+            color: #2563eb;
+        }
+
+        .btn-card-action.copy:hover {
+            color: #0f766e;
+        }
+
+        .btn-card-action.delete:hover {
+            color: #ef4444;
+        }
+
+        .copy-field-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px dashed #e2e8f0;
+        }
+
+        .copy-chip {
+            border: 1px solid #bae6fd;
+            background: #f0f9ff;
+            color: #075985;
+            border-radius: 999px;
+            padding: 5px 9px;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            line-height: 1;
+            transition: all .15s ease;
+        }
+
+        .copy-chip:hover {
+            background: #e0f2fe;
+            transform: translateY(-1px);
+        }
+
+        .copy-chip:active {
+            transform: translateY(0);
+        }
+
+
+
+        /* TARJETAS DE UNIDADES / MÓVILES */
+        .unit-card-img {
+            width: 100%;
+            height: 160px;
+            object-fit: cover;
+            object-position: center;
+            background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            margin: 4px 0 12px 0;
+            display: block;
+        }
+
+        .assigned-unit-chip {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #3730a3;
+            border: 1px solid #c7d2fe;
+            font-size: 11px;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+
+        .unit-card-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .unit-indicativo-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #075985;
+            border: 1px solid #bae6fd;
+            font-size: 11px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .unit-type-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .unit-placeholder {
+            width: 100%;
+            min-height: 96px;
+            border: 2px dashed #cbd5e1;
+            border-radius: 10px;
+            background: #f8fafc;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+            margin: 4px 0 12px 0;
+            text-align: center;
+        }
+
+        .input-hint {
+            font-size: 11px;
+            color: #64748b;
+            line-height: 1.25;
+            margin-top: -2px;
+        }
+
+
+
+        /* NOTIFICACIONES TIPO TOAST (sustituyen alert() y confirm()) */
+        #notification-stack {
+            position: fixed;
+            top: 86px;
+            right: 22px;
+            z-index: 99999;
+            width: min(380px, calc(100vw - 28px));
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .toast-notification {
+            pointer-events: auto;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-left: 5px solid #2563eb;
+            border-radius: 12px;
+            box-shadow: 0 16px 34px rgba(15, 23, 42, 0.18);
+            padding: 13px 14px;
+            display: grid;
+            grid-template-columns: 28px 1fr auto;
+            gap: 10px;
+            align-items: flex-start;
+            animation: toastIn 0.22s ease-out;
+        }
+
+        .toast-notification.success {
+            border-left-color: #10b981;
+        }
+
+        .toast-notification.warning {
+            border-left-color: #f59e0b;
+        }
+
+        .toast-notification.error {
+            border-left-color: #ef4444;
+        }
+
+        .toast-notification.info {
+            border-left-color: #2563eb;
+        }
+
+        .toast-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            background: #eff6ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+        }
+
+        .toast-notification.success .toast-icon {
+            background: #d1fae5;
+        }
+
+        .toast-notification.warning .toast-icon {
+            background: #fef3c7;
+        }
+
+        .toast-notification.error .toast-icon {
+            background: #fee2e2;
+        }
+
+        .toast-message {
+            font-size: 13px;
+            color: #0f172a;
+            font-weight: 700;
+            line-height: 1.35;
+        }
+
+        .toast-close {
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 16px;
+            font-weight: 900;
+            cursor: pointer;
+            line-height: 1;
+            padding: 0 2px;
+        }
+
+        .toast-actions {
+            grid-column: 2 / 4;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .toast-action-btn {
+            border: none;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .toast-action-btn.confirm {
+            background: #ef4444;
+            color: #ffffff;
+        }
+
+        .toast-action-btn.cancel {
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .toast-action-btn.undo {
+            background: #2563eb;
+            color: #ffffff;
+        }
+
+        .undo-countdown {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 28px;
+            padding: 6px 8px;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 12px;
+            font-weight: 900;
+            border: 1px solid #bfdbfe;
+        }
+
+        @keyframes toastIn {
+            from {
+                opacity: 0;
+                transform: translateY(-8px) translateX(14px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) translateX(0);
+            }
+        }
+
+        @media (max-width: 640px) {
+            #notification-stack {
+                top: 74px;
+                right: 14px;
+                left: 14px;
+                width: auto;
+            }
+        }
+
+
+        /* SWITCH Y SELECTOR DE UNIDAD ASIGNADA PARA ELEMENTOS */
+        .switch-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 0 12px;
+            height: 41px;
+            max-height: 41px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .switch-text {
+            font-size: 12px;
+            font-weight: 800;
+            color: #334155;
+            line-height: 1.1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 22px;
+            min-width: 40px;
+            flex: 0 0 40px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: #cbd5e1;
+            transition: .2s;
+            border-radius: 999px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .2s;
+            border-radius: 50%;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, .24);
+        }
+
+        .switch input:checked+.slider {
+            background-color: #2563eb;
+        }
+
+        .switch input:checked+.slider:before {
+            transform: translateX(18px);
+        }
+
+        .empty-label {
+            text-align: center;
+            padding: 24px;
+            color: var(--text-muted);
+            font-size: 13px;
+            border: 2px dashed #cbd5e1;
+            border-radius: 10px;
+            background: #ffffff;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="notification-stack" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="navbar">
+        <div class="navbar-brand">
+            <img src="LOGO.png" alt="" style="width: 50px; height: 40px; object-fit: cover; object-position: center;">
+
+            <b>C5 OPERATIVO</b> • PANEL DE TURNOS AUTOMATIZADO - MOISES: DESPACHADOR12
+        </div>
+        <div style="font-size: 13px; font-weight: 600; color: var(--text-muted);" id="live-clock">Cargando Reloj C5...
+        </div>
+    </div>
+
+    <div class="container">
+
+        <div class="form-panel">
+            <h3 id="form-action-title">➕ Registro Inmediato de Recursos</h3>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>1. Corporación</label>
+                    <select id="ins-corp" onchange="actualizarOpcionesJerarquia()">
+                        <option value="SPM">👮 Seguridad Pública (SPM - 24x24)</option>
+                        <option value="PC">🚑 Protección Civil (PC - 24x24)</option>
+                        <option value="TRVM">🚦 Tránsito Vial (TRVM - 8H)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>2. Tipo de Recurso</label>
+                    <select id="ins-tipo" onchange="conmutarCamposFormulario()">
+                        <option value="elemento">👤 Personal Operativo</option>
+                        <option value="unidad">🚔 Unidad / Vehículo Móvil</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="group-tipo-unidad" style="display:none;">
+                    <label>3. Tipo de Unidad</label>
+                    <select id="ins-tipo-unidad" onchange="actualizarPlaceholderUnidad()"></select>
+                </div>
+
+                <div class="form-group" id="group-jerarquia">
+                    <label>3. Jerarquía / Rango</label>
+                    <select id="ins-jerarquia" onchange="conmutarCamposFormulario()"></select>
+                </div>
+
+                <div class="form-group" id="group-guardia">
+                    <label>4. Guardia / Turno</label>
+                    <select id="ins-guardia">
+                        <option value="A">Guardia A</option>
+                        <option value="B">Guardia B</option>
+                        <option value="C">Guardia C</option>
+                        <option value="D">Guardia D</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="group-asignar-unidad">
+                    <label>5. ¿Está asignado a unidad?</label>
+                    <div class="switch-row">
+                        <span class="switch-text">Activar, si.</span>
+                        <label class="switch">
+                            <input type="checkbox" id="ins-asignar-unidad" checked
+                                onchange="conmutarAsignacionUnidad()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group" id="group-tipo-unidad-asignada" style="display:none;">
+                    <label>6. Tipo de unidad asignada</label>
+                    <select id="ins-tipo-unidad-asignada" onchange="actualizarOpcionesUnidadAsignada()"></select>
+                </div>
+
+                <div class="form-group" id="group-unidad-asignada">
+                    <label>7. ¿En qué unidad está?</label>
+                    <select id="ins-unidad-asignada"></select>
+                </div>
+
+                <div class="form-group">
+                    <label id="label-nombre">8. Nombre Completo</label>
+                    <input id="ins-nombre" placeholder="Ej: Juan Lopez García">
+                </div>
+
+                <div class="form-group" id="group-sexo">
+                    <label>9. Sexo</label>
+                    <select id="ins-sexo">
+                        <option value="hombre">👨 Hombre</option>
+                        <option value="mujer">👩 Mujer</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="group-contacto">
+                    <label>10. Número Celular</label>
+                    <input id="ins-contacto" placeholder="Ej: 917 000 0000">
+                </div>
+
+                <div class="form-group" id="group-fecha">
+                    <label id="label-fecha-inicio">11. Fecha inicial y hora de inicio</label>
+                    <input type="datetime-local" id="ins-fecha-inicio" required>
+                    <small class="input-hint" id="fecha-hint" style="display:none;"></small>
+                </div>
+
+                <div class="action-toolbar">
+                  
+                    <button class="btn-submit" id="btn-registrar-c5" onclick="agregarAlDirectorio()">Registrar </button>
+                      <button class="btn-submit btn-cancelar" id="btn-cancelar-edicion" style="display: none;"
+                        onclick="cancelarEdicion()">X</button>
+            </div>
+            
+        </div> <br>
+        <button class="btn-json-toggle" id="btn-toggle-json" type="button" onclick="toggleBotonesJSON()">⚙️ Mostrar JSON</button>
+<br><br>
+                    <div class="json-actions-panel" id="json-actions-panel">
+                        <div class="json-route-row">
+                            <input id="ruta-json-guardado" class="json-route-input" type="text" readonly
+                                onclick="seleccionarRutaJSON()"
+                                placeholder="Sin ruta seleccionada: el JSON se descargará normal">
+                            <button class="btn-json btn-json-folder" type="button" onclick="seleccionarRutaJSON()">📁 Elegir ruta</button>
+                        </div>
+                        <button class="btn-json" type="button" onclick="descargarDatosJSON()">💾 Guardar JSON</button>
+                        <button class="btn-json btn-json-import" type="button" onclick="abrirCargadorJSON()">📂 Cargar JSON</button>
+                        <button class="btn-json btn-json-import" type="button" onclick="cargarUltimoJSONGuardadoAutomatico(true)">🔄 Último JSON</button>
+                    </div>
+
+                    <input type="file" id="input-cargar-json" accept=".json,application/json" style="display:none;" onchange="cargarDatosDesdeJSON(event)">
+                </div>
+
+        <div class="board-grid" id="directorio-board"></div>
+
+    </div>
+
+    <script>
+
+        // 🔔 Notificaciones internas: reemplazan alert() y confirm() para no interrumpir el sistema.
+        function notificar(mensaje, tipo = "info", tiempo = 3800) {
+            const stack = document.getElementById("notification-stack");
+            if (!stack) return;
+
+            const iconos = { success: "✅", warning: "⚠️", error: "⛔", info: "🔔" };
+            const toast = document.createElement("div");
+            toast.className = `toast-notification ${tipo}`;
+            toast.innerHTML = `
+            <div class="toast-icon">${iconos[tipo] || iconos.info}</div>
+            <div class="toast-message">${mensaje}</div>
+            <button class="toast-close" type="button" aria-label="Cerrar notificación">×</button>
+        `;
+
+            const cerrar = () => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translateX(18px)";
+                toast.style.transition = "all 0.18s ease";
+                setTimeout(() => toast.remove(), 190);
+            };
+
+            toast.querySelector(".toast-close").addEventListener("click", cerrar);
+            stack.appendChild(toast);
+
+            if (tiempo > 0) setTimeout(cerrar, tiempo);
+            return toast;
+        }
+
+        function confirmarNotificacion(mensaje, alConfirmar) {
+            const stack = document.getElementById("notification-stack");
+            if (!stack) return;
+
+            const toast = document.createElement("div");
+            toast.className = "toast-notification warning";
+            toast.innerHTML = `
+            <div class="toast-icon">⚠️</div>
+            <div class="toast-message">${mensaje}</div>
+            <button class="toast-close" type="button" aria-label="Cerrar notificación">×</button>
+            <div class="toast-actions">
+                <button class="toast-action-btn cancel" type="button">Cancelar</button>
+                <button class="toast-action-btn confirm" type="button">Eliminar</button>
+            </div>
+        `;
+
+            const cerrar = () => toast.remove();
+            toast.querySelector(".toast-close").addEventListener("click", cerrar);
+            toast.querySelector(".toast-action-btn.cancel").addEventListener("click", cerrar);
+            toast.querySelector(".toast-action-btn.confirm").addEventListener("click", () => {
+                cerrar();
+                if (typeof alConfirmar === "function") alConfirmar();
+            });
+            stack.appendChild(toast);
+        }
+
+        // 📸 CONTROL DINÁMICO DE IMÁGENES POR GRUPO
+        const imagenesPorGrupo = {
+            // MANDOS SUPERIORES: siempre se muestran en la BASE de su corporación.
+            // PERSONAL OPERATIVO: se muestra con su imagen de unidad/móvil correspondiente.
+            "SPM": { "MANDOS": "SPM BASE.png", "MEDICOS": "", "BRIGADAS": "SPM MOVIL.png" },
+            "PC": { "MANDOS": "PC BASE.png", "MEDICOS": "PC MEDICO.png", "BRIGADAS": "PC MOVIL.png" },
+            "TRVM": { "MANDOS": "TRVM BASE.png", "MEDICOS": "", "BRIGADAS": "TRVM MOVIL.png" }
+        };
+
+        // 🚔 IMÁGENES POR UNIDAD: se muestran al entrar a la pestaña "Unidades / Móviles".
+        // Coloca estas imágenes en la misma carpeta que este archivo HTML.
+        const imagenesPorUnidad = [
+            { corp: "SPM", tipoUnidad: "moto", claves: ["MOTOPATRULLA", "MOTO"], imagen: "SPM MOTO.png", tipo: "Motopatrulla Policía", indicativo: "SIN NÚMERO" },
+            { corp: "SPM", tipoUnidad: "movil", claves: ["SPM-", "PATRULLA", "UNIDAD MOVIL", "UNIDAD MÓVIL", "PICKUP", "PICK UP"], imagen: "SPM MOVIL.png", tipo: "Unidad móvil Policía", indicativo: "SPM" },
+
+            { corp: "PC", tipoUnidad: "movil", claves: ["FOM-PC", "FOM PC", "UNIDAD MOVIL", "UNIDAD MÓVIL"], imagen: "PC MOVIL.png", tipo: "Unidad móvil Protección Civil", indicativo: "FOM-PC" },
+            { corp: "PC", tipoUnidad: "ambulancia", claves: ["FO-PC", "FO PC", "AMBULANCIA", "UNIDAD MEDICA", "UNIDAD MÉDICA"], imagen: "PC MEDICO.png", tipo: "Ambulancia Protección Civil", indicativo: "FO-PC" },
+
+            { corp: "TRVM", tipoUnidad: "movil", claves: ["P-", "UNIDAD MOVIL", "UNIDAD MÓVIL", "PATRULLA", "PICKUP", "PICK UP"], imagen: "TRVM MOVIL.png", tipo: "Unidad móvil Tránsito", indicativo: "P" },
+            { corp: "TRVM", tipoUnidad: "moto", claves: ["MOTOPATRULLA", "MOTO"], imagen: "TRVM MOTO.png", tipo: "Motopatrulla Tránsito", indicativo: "SIN NÚMERO" }
+        ];
+
+        const tiposUnidadPorCorp = {
+            "SPM": [
+                { value: "movil", label: "🚔 Unidad móvil / patrulla", ejemplo: "SPM-014" },
+                { value: "moto", label: "🏍️ Motopatrulla", ejemplo: "Sin número" }
+            ],
+            "PC": [
+                { value: "movil", label: "🚑 Unidad móvil PC", ejemplo: "FOM-PC-03" },
+                { value: "ambulancia", label: "🚑 Ambulancia", ejemplo: "FO-PC-021" }
+            ],
+            "TRVM": [
+                { value: "movil", label: "🚦 Unidad móvil Tránsito", ejemplo: "P-015" },
+                { value: "moto", label: "🏍️ Motopatrulla Tránsito", ejemplo: "Sin número" }
+            ]
+        };
+
+        // Para ASIGNAR ELEMENTOS: PC permite varios elementos en la misma unidad.
+        // SPM y TRVM se filtran por tipo para distinguir claramente MÓVIL o MOTOPATRULLA.
+        const tiposAsignacionPorCorp = {
+            "SPM": [
+                { value: "movil", label: "🚔 Unidad móvil / patrulla" },
+                { value: "moto", label: "🏍️ Motopatrulla" }
+            ],
+            "TRVM": [
+                { value: "movil", label: "🚦 Unidad móvil Tránsito" },
+                { value: "moto", label: "🏍️ Motopatrulla Tránsito" }
+            ]
+        };
+
+        let estadosColapsados = {
+            "SPM_MEDICOS": true, "SPM_BRIGADAS": true, "SPM_MOVIL": true, "SPM_MOTO": true,
+            "PC_MEDICOS": true, "PC_BRIGADAS": true,
+            "TRVM_MEDICOS": true, "TRVM_BRIGADAS": true, "TRVM_MOVIL": true, "TRVM_MOTO": true
+        };
+
+        const jerarquiasPorCorp = {
+            "SPM": [
+                "COMISARIO", "SUBCOMISARIO", "INSPECTOR JÉFE", "INSPECTOR",
+                "SUBINSPECTOR", "OFICIAL", "SUBOFICIAL", "POLICIA PRIMERO",
+                "POLICIA SEGUNDO", "POLICIA TERCERO", "POLICIA", "CABO"
+            ],
+            "PC": [
+                "DIRECTOR GENERAL PC", "SUBDIRECTOR PC", "COORDINADOR DE BASE",
+                "JEFE DE GUARDIAS", "OFICIAL DE OPERACIONES", "PARAMEDICO",
+                "RESCATISTA", "BOMBERO", "BRIGADISTA", "OPERADOR-MOVIL", "OPERADOR-MEDICA"
+            ],
+            "TRVM": [
+                "DIRECTOR TRVM", "SUBDIRECTOR TRVM", "JEFE DE SERVICIOS",
+                "PERITO TERRESTRE", "OFICIAL DE TRANSITO 1RO", "OFICIAL DE TRANSITO 2DO",
+                "OFICIAL DE TRANSITO"
+            ]
+        };
+
+        const dataBaseInicial = [
+            { corp: "SPM", tipo: "elemento", jerarquia: "COMISARIO", guardia: "", nombre: "EDGARDO VALDEZ MANZO", contacto: "993 112 3456", inicioTurno: "" },
+            { corp: "SPM", tipo: "elemento", jerarquia: "OFICIAL", guardia: "A", nombre: "MELISSA GUADALUPE GARCIA RIVERA", contacto: "917 108 2130", inicioTurno: "2026-06-24T08:00" },
+            { corp: "SPM", tipo: "elemento", jerarquia: "POLICIA PRIMERO", guardia: "B", nombre: "MONSERRAT DE LOS ANGELES HERNANDEZ MADRIGAL", contacto: "993 701 2459", inicioTurno: "2026-06-25T08:00" },
+            { corp: "SPM", tipo: "unidad", tipoUnidad: "moto", indicativo: "SIN NÚMERO", nombre: "MOTOPATRULLA POLICIAL", contacto: "", jerarquia: "", guardia: "", inicioTurno: "" },
+
+            { corp: "PC", tipo: "elemento", jerarquia: "DIRECTOR GENERAL PC", guardia: "", nombre: "ING. MANUEL LÓPEZ GÓMEZ", contacto: "993 556 7890", inicioTurno: "" },
+            { corp: "PC", tipo: "elemento", jerarquia: "PARAMEDICO", guardia: "A", nombre: "YARETZI ROMERO PÉREZ", contacto: "993 288 6088", inicioTurno: "2026-06-24T08:00" },
+            { corp: "PC", tipo: "elemento", jerarquia: "JEFE DE GUARDIAS", guardia: "B", nombre: "JOSE RODOLFO HERNANDEZ DE LA CRUZ", contacto: "917 286 6930", inicioTurno: "2026-06-25T08:00" },
+            { corp: "PC", tipo: "elemento", jerarquia: "OPERADOR-MEDICA", guardia: "B", nombre: "AMADO JAIR PADRON", contacto: "917 118 6272", inicioTurno: "2026-06-25T08:00" },
+            { corp: "PC", tipo: "elemento", jerarquia: "BRIGADISTA", guardia: "B", nombre: "EDDY ALBERTO BAUTISTA TORRES", contacto: "917 201 9889", inicioTurno: "2026-06-25T08:00" },
+            { corp: "PC", tipo: "unidad", tipoUnidad: "movil", indicativo: "FOM-PC-03", nombre: "UNIDAD MÓVIL PC (FOM-PC-03)", contacto: "", jerarquia: "", guardia: "", inicioTurno: "" },
+            { corp: "PC", tipo: "unidad", tipoUnidad: "ambulancia", indicativo: "FO-PC-021", nombre: "AMBULANCIA PC (FO-PC-021)", contacto: "", jerarquia: "", guardia: "", inicioTurno: "" },
+
+            { corp: "TRVM", tipo: "elemento", jerarquia: "DIRECTOR TRVM", guardia: "", nombre: "JOSE JIMENEZ", contacto: "917 126 2438", inicioTurno: "" },
+            { corp: "TRVM", tipo: "elemento", jerarquia: "PERITO TERRESTRE", guardia: "B", nombre: "JAIME MORALES URBINA", contacto: "936 100 7890", inicioTurno: "2026-06-25T04:00" },
+            { corp: "TRVM", tipo: "elemento", jerarquia: "OFICIAL DE TRANSITO", guardia: "A", nombre: "JUAN CARLOS JIMENEZ RODAS", contacto: "917 125 3746", inicioTurno: "2026-06-24T08:00" },
+            { corp: "TRVM", tipo: "unidad", tipoUnidad: "movil", indicativo: "P-015", nombre: "UNIDAD MÓVIL TRÁNSITO (P-015)", contacto: "", jerarquia: "", guardia: "", inicioTurno: "" },
+            { corp: "TRVM", tipo: "unidad", tipoUnidad: "moto", indicativo: "SIN NÚMERO", nombre: "MOTOPATRULLA TRÁNSITO", contacto: "", jerarquia: "", guardia: "", inicioTurno: "" }
+        ];
+
+        const CLAVE_DATOS_C5 = "c5_turnos_realtime";
+        const CLAVE_ULTIMO_JSON_C5 = "c5_ultimo_json_guardado";
+        const CLAVE_ULTIMO_JSON_ISO_C5 = "c5_ultimo_json_guardado_iso";
+        const CLAVE_NOMBRE_CARPETA_JSON_C5 = "c5_nombre_carpeta_json";
+        const DB_RUTA_JSON_C5 = "c5_ruta_json_db";
+        const STORE_RUTA_JSON_C5 = "handles";
+        const ID_CARPETA_JSON_C5 = "carpeta_json";
+
+        function cargarDBDesdeLocalStorage() {
+            try {
+                // Primero intenta leer automáticamente la última copia JSON guardada por el sistema.
+                const ultimoJSON = localStorage.getItem(CLAVE_ULTIMO_JSON_C5);
+                if (ultimoJSON) {
+                    const respaldo = JSON.parse(ultimoJSON);
+                    const registrosJSON = extraerRegistrosDeJSON(respaldo);
+                    if (validarRegistrosJSON(registrosJSON)) {
+                        return registrosJSON.map(item => ({ ...item }));
+                    }
+                }
+
+                // Respaldo normal del sistema en localStorage.
+                const guardado = localStorage.getItem(CLAVE_DATOS_C5);
+                if (!guardado) return dataBaseInicial;
+
+                const parsed = JSON.parse(guardado);
+                return Array.isArray(parsed) ? parsed : dataBaseInicial;
+            } catch (error) {
+                console.error("Error al leer datos guardados:", error);
+                return dataBaseInicial;
+            }
+        }
+
+        let db = cargarDBDesdeLocalStorage();
+
+        // ✅ Unidades obligatorias para que aparezcan aunque ya exista información guardada en localStorage.
+        const unidadesBaseObligatorias = [
+            { corp: "PC", tipoUnidad: "movil", indicativo: "FOM-PC-03", nombre: "UNIDAD MÓVIL PC (FOM-PC-03)", claves: ["FOM-PC-03", "FOM PC 03"] },
+            { corp: "PC", tipoUnidad: "ambulancia", indicativo: "FO-PC-021", nombre: "AMBULANCIA PC (FO-PC-021)", claves: ["FO-PC-021", "FO PC 021", "FOM-PC-021", "FOM PC 021", "AMBULANCIA", "UNIDAD MEDICA", "UNIDAD MÉDICA"] },
+            { corp: "TRVM", tipoUnidad: "movil", indicativo: "P-015", nombre: "UNIDAD MÓVIL TRÁNSITO (P-015)", claves: ["P-015", "P 015"] },
+            { corp: "TRVM", tipoUnidad: "moto", indicativo: "SIN NÚMERO", nombre: "MOTOPATRULLA TRÁNSITO", claves: ["MOTOPATRULLA TRÁNSITO", "MOTO TRÁNSITO"] },
+            { corp: "SPM", tipoUnidad: "movil", indicativo: "SPM-014", nombre: "UNIDAD MÓVIL POLICÍA (SPM-014)", claves: ["SPM-014", "SPM 014", "UNIDAD MÓVIL POLICÍA", "UNIDAD MOVIL POLICIA"] },
+            { corp: "SPM", tipoUnidad: "moto", indicativo: "SIN NÚMERO", nombre: "MOTOPATRULLA POLICIAL", claves: ["MOTOPATRULLA", "MOTO"] }
+        ];
+
+        asegurarUnidadesBase();
+
+        let controlPestanas = { "SPM": "elemento", "PC": "elemento", "TRVM": "elemento" };
+        const nombresCorps = { "SPM": "Seguridad Pública Municipal", "PC": "Protección Civil", "TRVM": "Tránsito Vial Municipal" };
+
+        // 🏷️ ETIQUETAS POR CORPORACIÓN
+        // IMPORTANTE: Solo Protección Civil maneja Médicos / Brigadistas.
+        // Seguridad Pública y Tránsito Vial NO tienen grupo médico.
+        const etiquetasPorCorp = {
+            "SPM": {
+                areaSalud: "👮 OPERATIVO POLICIAL",
+                areaOperativa: "👮 OPERATIVO POLICIAL",
+                activosSalud: "🟢 POLICÍAS EN TURNO",
+                activosOperativos: "🟢 POLICÍAS EN TURNO",
+                inactivosSalud: "🔴 POLICÍAS FUERA DE TURNO",
+                inactivosOperativos: "🔴 POLICÍAS FUERA DE TURNO"
+            },
+            "PC": {
+                areaSalud: "🚑 SERVICIOS MÉDICOS",
+                areaOperativa: "⚡ BRIGADA PC",
+                activosSalud: "🟢 EQUIPO MÉDICO EN TURNO",
+                activosOperativos: "🟢 BRIGADISTAS EN TURNO",
+                inactivosSalud: "🔴 EQUIPO MÉDICO FUERA DE TURNO",
+                inactivosOperativos: "🔴 BRIGADISTAS FUERA DE TURNO"
+            },
+            "TRVM": {
+                areaSalud: "🚦 OPERATIVO TRÁNSITO",
+                areaOperativa: "🚦 OPERATIVO TRÁNSITO",
+                activosSalud: "🟢 OFICIALES DE TRÁNSITO EN TURNO",
+                activosOperativos: "🟢 OFICIALES DE TRÁNSITO EN TURNO",
+                inactivosSalud: "🔴 OFICIALES DE TRÁNSITO FUERA DE TURNO",
+                inactivosOperativos: "🔴 OFICIALES DE TRÁNSITO FUERA DE TURNO"
+            }
+        };
+
+        let editIndex = -1;
+
+        setInterval(() => {
+            const ahora = new Date();
+            document.getElementById("live-clock").innerText = `⏱️ HORA OFICIAL C5: ${ahora.toLocaleString('es-MX')}`;
+            construirTableroUI();
+        }, 1000);
+
+        function toggleGrupo(idGrupo) {
+            estadosColapsados[idGrupo] = !estadosColapsados[idGrupo];
+            construirTableroUI();
+        }
+
+        function verificarSiEsMando(jerarquia) {
+            if (!jerarquia) return false;
+            return jerarquia.startsWith("DIRECTOR") || jerarquia.startsWith("COMISARIO") || jerarquia.startsWith("SUBDIRECTOR") || jerarquia.startsWith("SUBCOMISARIO");
+        }
+
+        function obtenerConfigTurnoPorCorp(corp) {
+            // SPM y PC: rol 24x24 = trabaja 24 horas y descansa 24 horas.
+            // TRVM: turno de 8 horas = trabaja 8 horas y vuelve al mismo horario cada 24 horas.
+            if (corp === "TRVM") {
+                return {
+                    horasActivas: 8,
+                    horasCiclo: 24,
+                    descripcion: "Turno de 8 horas; se repite diariamente desde la hora inicial capturada."
+                };
+            }
+            return {
+                horasActivas: 24,
+                horasCiclo: 48,
+                descripcion: "Turno 24x24; trabaja 24 horas y descansa 24 horas."
+            };
+        }
+
+        function obtenerHorasTurnoPorCorp(corp) {
+            return obtenerConfigTurnoPorCorp(corp).horasActivas;
+        }
+
+        function formatearFechaParaInput(fecha) {
+            const fechaLocal = new Date(fecha.getTime() - (fecha.getTimezoneOffset() * 60000));
+            return fechaLocal.toISOString().slice(0, 16);
+        }
+
+        function ponerFechaInicialSiVacia() {
+            const inputFecha = document.getElementById("ins-fecha-inicio");
+            if (inputFecha && !inputFecha.value) {
+                inputFecha.value = formatearFechaParaInput(new Date());
+            }
+        }
+
+        function actualizarAyudaFechaTurno() {
+            const hint = document.getElementById("fecha-hint");
+            const label = document.getElementById("label-fecha-inicio");
+            if (label) label.innerText = "7. Fecha inicial y hora de inicio";
+            if (hint) {
+                hint.innerText = "";
+                hint.style.display = "none";
+            }
+        }
+
+        function normalizarTexto(texto) {
+            return (texto || "")
+                .toString()
+                .toUpperCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "");
+        }
+
+        function inferirSexoPorNombre(nombre) {
+            const texto = normalizarTexto(nombre);
+            const primero = (texto.split(/\s+/)[0] || "").trim();
+
+            const nombresMujer = [
+                "MELISSA", "MONSERRAT", "YARETZI", "MARIA", "GUADALUPE", "ANA", "KARLA", "CARLA",
+                "KAREN", "LUZ", "ROSA", "DIANA", "ELENA", "PATRICIA", "LAURA", "FERNANDA", "SOFIA",
+                "VALERIA", "JESSICA", "JAZMIN", "SANDRA", "MAYRA", "ITZEL", "FATIMA", "DANIELA"
+            ];
+            const nombresHombre = [
+                "EDGARDO", "MANUEL", "JOSE", "JOSÉ", "AMADO", "EDDY", "JAIME", "JUAN", "CARLOS", "RODOLFO",
+                "MOISES", "MOISÉS", "LUIS", "PEDRO", "MIGUEL", "ANGEL", "ÁNGEL", "JORGE", "ROBERTO",
+                "ALBERTO", "JESUS", "JESÚS", "FRANCISCO", "DANIEL", "DAVID", "EDUARDO", "FERNANDO"
+            ];
+
+            if (nombresMujer.includes(primero) || texto.includes(" DE LOS ANGELES ")) return "mujer";
+            if (nombresHombre.includes(primero)) return "hombre";
+            return "hombre";
+        }
+
+        function normalizarSexoElemento(item) {
+            const sexo = normalizarTexto(item?.sexo || item?.genero || "");
+            if (sexo === "MUJER" || sexo === "F" || sexo.includes("FEMENINO")) return "mujer";
+            if (sexo === "HOMBRE" || sexo === "M" || sexo.includes("MASCULINO")) return "hombre";
+            return inferirSexoPorNombre(item?.nombre || "");
+        }
+
+        function obtenerClaseSexoElemento(item) {
+            return normalizarSexoElemento(item) === "mujer" ? "sexo-mujer" : "sexo-hombre";
+        }
+
+        function obtenerEtiquetaSexoElemento(item) {
+            return normalizarSexoElemento(item) === "mujer" ? "👩 Mujer" : "👨 Hombre";
+        }
+
+        function obtenerFichaUnidad(corp, nombre, tipoUnidad = "") {
+            const nombreNormalizado = normalizarTexto(nombre);
+            const tipoNormalizado = normalizarTexto(tipoUnidad);
+
+            if (tipoNormalizado) {
+                const porTipo = imagenesPorUnidad.find(u => u.corp === corp && normalizarTexto(u.tipoUnidad) === tipoNormalizado);
+                if (porTipo) return porTipo;
+            }
+
+            return imagenesPorUnidad.find(u => {
+                if (u.corp !== corp) return false;
+                return u.claves.some(clave => nombreNormalizado.includes(normalizarTexto(clave)));
+            }) || null;
+        }
+
+        function actualizarOpcionesTipoUnidadPorCorp(valorPreferido = "") {
+            const corp = document.getElementById("ins-corp").value;
+            const selectTipoUnidad = document.getElementById("ins-tipo-unidad");
+            if (!selectTipoUnidad) return;
+
+            const opciones = tiposUnidadPorCorp[corp] || [];
+            selectTipoUnidad.innerHTML = opciones.map(op => `<option value="${op.value}">${op.label}</option>`).join("");
+
+            if (valorPreferido && opciones.some(op => op.value === valorPreferido)) {
+                selectTipoUnidad.value = valorPreferido;
+            }
+
+            actualizarPlaceholderUnidad();
+        }
+
+        function actualizarPlaceholderUnidad() {
+            const corp = document.getElementById("ins-corp").value;
+            const selectTipoUnidad = document.getElementById("ins-tipo-unidad");
+            const inputNombre = document.getElementById("ins-nombre");
+            const lblNombre = document.getElementById("label-nombre");
+            if (!selectTipoUnidad || !inputNombre || !lblNombre) return;
+
+            const tipoUnidad = selectTipoUnidad.value;
+            const opciones = tiposUnidadPorCorp[corp] || [];
+            const op = opciones.find(o => o.value === tipoUnidad);
+            const ejemplo = op ? op.ejemplo : "SPM-014";
+
+            lblNombre.innerText = tipoUnidad === "moto"
+                ? "4. Indicativo / nombre de la moto"
+                : "4. Indicativo de la unidad";
+
+            inputNombre.placeholder = tipoUnidad === "moto"
+                ? "Ej: sin número o escribe un nombre"
+                : `Ej: ${ejemplo}`;
+        }
+
+        function inferirTipoUnidad(corp, nombre, item = {}) {
+            if (item.tipoUnidad) return item.tipoUnidad;
+            const ficha = obtenerFichaUnidad(corp, nombre);
+            if (ficha?.tipoUnidad) return ficha.tipoUnidad;
+            return (tiposUnidadPorCorp[corp] && tiposUnidadPorCorp[corp][0]?.value) || "movil";
+        }
+
+        function obtenerIndicativoUnidad(corp, tipoUnidad, nombre, item = {}) {
+            if (item.indicativo) return item.indicativo;
+            const n = (nombre || "").toUpperCase();
+            const entreParentesis = n.match(/\(([^)]+)\)/);
+            if (entreParentesis) return entreParentesis[1].trim();
+            const directo = n.match(/\b(FOM-PC-\d+|FO-PC-\d+|SPM-\d+|P-\d+)\b/);
+            if (directo) return directo[1].trim();
+            if (tipoUnidad === "moto") return "SIN NÚMERO";
+            return "";
+        }
+
+        function construirNombreUnidad(corp, tipoUnidad, indicativo) {
+            const ind = (indicativo || "").trim().toUpperCase();
+            if (corp === "SPM") {
+                if (tipoUnidad === "moto") return ind && ind !== "SIN NÚMERO" ? `MOTOPATRULLA POLICIAL (${ind})` : "MOTOPATRULLA POLICIAL";
+                return `UNIDAD MÓVIL POLICÍA (${ind})`;
+            }
+            if (corp === "PC") {
+                if (tipoUnidad === "ambulancia") return `AMBULANCIA PC (${ind})`;
+                return `UNIDAD MÓVIL PC (${ind})`;
+            }
+            if (corp === "TRVM") {
+                if (tipoUnidad === "moto") return ind && ind !== "SIN NÚMERO" ? `MOTOPATRULLA TRÁNSITO (${ind})` : "MOTOPATRULLA TRÁNSITO";
+                return `UNIDAD MÓVIL TRÁNSITO (${ind})`;
+            }
+            return ind ? `UNIDAD (${ind})` : "UNIDAD";
+        }
+
+        function obtenerPlaceholderUnidad(corp) {
+            const ejemplos = {
+                "SPM": "Ej: MOTOPATRULLA POLICIAL",
+                "PC": "Ej: UNIDAD MÓVIL PC (FOM-PC-03) o AMBULANCIA PC (FO-PC-021)",
+                "TRVM": "Ej: UNIDAD MÓVIL TRÁNSITO (P-015) o MOTOPATRULLA TRÁNSITO"
+            };
+            return ejemplos[corp] || "Ej: Unidad e indicativo";
+        }
+
+        function asegurarUnidadesBase() {
+            // Corrige nombres antiguos sin borrar información del usuario.
+            db.forEach(item => {
+                if (item.tipo !== "unidad") return;
+                const n = normalizarTexto(item.nombre);
+                if (item.corp === "PC" && (n.includes("FOM-PC-021") || n.includes("FOM PC 021") || n.includes("UNIDAD MEDICA"))) {
+                    item.nombre = "AMBULANCIA PC (FO-PC-021)";
+                    item.tipoUnidad = "ambulancia";
+                    item.indicativo = "FO-PC-021";
+                }
+                if (item.corp === "PC" && (n.includes("FOM-PC-03") || n.includes("FOM PC 03"))) {
+                    item.tipoUnidad = "movil";
+                    item.indicativo = "FOM-PC-03";
+                }
+                if (item.corp === "TRVM" && n.includes("P-015")) {
+                    item.nombre = "UNIDAD MÓVIL TRÁNSITO (P-015)";
+                    item.tipoUnidad = "movil";
+                    item.indicativo = "P-015";
+                }
+                if (item.corp === "TRVM" && n.includes("MOTOPATRULLA")) {
+                    item.nombre = "MOTOPATRULLA TRÁNSITO";
+                    item.tipoUnidad = "moto";
+                    item.indicativo = "SIN NÚMERO";
+                }
+                if (item.corp === "SPM" && n.includes("MOTOPATRULLA")) {
+                    item.nombre = "MOTOPATRULLA POLICIAL";
+                    item.tipoUnidad = "moto";
+                    item.indicativo = "SIN NÚMERO";
+                }
+
+                if (!item.tipoUnidad) item.tipoUnidad = inferirTipoUnidad(item.corp, item.nombre, item);
+                if (!item.indicativo) item.indicativo = obtenerIndicativoUnidad(item.corp, item.tipoUnidad, item.nombre, item);
+            });
+
+            unidadesBaseObligatorias.forEach(unidad => {
+                const existe = db.some(item => {
+                    if (item.corp !== unidad.corp || item.tipo !== "unidad") return false;
+                    const n = normalizarTexto(item.nombre);
+                    return unidad.claves.some(clave => n.includes(normalizarTexto(clave)));
+                });
+                if (!existe) {
+                    db.push({ corp: unidad.corp, tipo: "unidad", tipoUnidad: unidad.tipoUnidad, indicativo: unidad.indicativo, nombre: unidad.nombre, contacto: "", jerarquia: "", guardia: "", inicioTurno: "" });
+                }
+            });
+
+            // Si hay elementos antiguos sin ubicación, se les asigna automáticamente una unidad base por corporación.
+            db.forEach(item => {
+                if (item.tipo !== "elemento") return;
+                if (verificarSiEsMando(item.jerarquia)) {
+                    item.unidadAsignada = "BASE";
+                    item.unidadAsignadaNombre = "BASE";
+                    return;
+                }
+                if (!item.unidadAsignada) {
+                    let unidadSugerida = null;
+                    const j = normalizarTexto(item.jerarquia);
+                    if (item.corp === "PC" && (j.includes("MEDICO") || j.includes("PARAMEDICO") || j.includes("OPERADOR-MEDICA"))) {
+                        unidadSugerida = db.find(u => u.corp === "PC" && u.tipo === "unidad" && u.tipoUnidad === "ambulancia");
+                    }
+                    if (!unidadSugerida) {
+                        unidadSugerida = db.find(u => u.corp === item.corp && u.tipo === "unidad" && u.tipoUnidad === "movil") || db.find(u => u.corp === item.corp && u.tipo === "unidad");
+                    }
+                    if (unidadSugerida) {
+                        const tipoUnidad = inferirTipoUnidad(unidadSugerida.corp, unidadSugerida.nombre, unidadSugerida);
+                        const indicativo = obtenerIndicativoUnidad(unidadSugerida.corp, tipoUnidad, unidadSugerida.nombre, unidadSugerida);
+                        item.unidadAsignada = construirIdUnidad({ ...unidadSugerida, tipoUnidad, indicativo });
+                        item.unidadAsignadaNombre = unidadSugerida.nombre;
+                    } else {
+                        item.unidadAsignada = "BASE";
+                        item.unidadAsignadaNombre = "BASE / SIN UNIDAD";
+                    }
+                }
+            });
+
+            localStorage.setItem("c5_turnos_realtime", JSON.stringify(db));
+        }
+
+
+        function construirIdUnidad(item) {
+            return [item.corp || "", item.tipoUnidad || "", item.indicativo || "", item.nombre || ""].join("|");
+        }
+
+        function obtenerUnidadesPorCorp(corp) {
+            return db
+                .filter(item => item.corp === corp && item.tipo === "unidad")
+                .map(item => {
+                    const tipoUnidad = inferirTipoUnidad(item.corp, item.nombre, item);
+                    const indicativo = obtenerIndicativoUnidad(item.corp, tipoUnidad, item.nombre, item) || item.indicativo || "S/I";
+                    return {
+                        id: construirIdUnidad({ ...item, tipoUnidad, indicativo }),
+                        nombre: item.nombre,
+                        tipoUnidad,
+                        indicativo
+                    };
+                });
+        }
+
+        function obtenerUnidadPorId(id) {
+            if (!id || id === "BASE") return null;
+            const todas = obtenerUnidadesPorCorp("SPM").concat(obtenerUnidadesPorCorp("PC"), obtenerUnidadesPorCorp("TRVM"));
+            const exacta = todas.find(u => u.id === id);
+            if (exacta) return exacta;
+
+            // Respaldo: si el registro fue guardado antes de cambiar nombres/acentos,
+            // intenta vincular por corporación, nombre, indicativo o tipo de unidad.
+            const partes = (id || "").split("|");
+            const corpGuardada = partes[0] || "";
+            const textoId = normalizarTexto(id);
+            const posibles = corpGuardada ? todas.filter(u => u.id.startsWith(corpGuardada + "|")) : todas;
+            return posibles.find(u => {
+                const nombre = normalizarTexto(u.nombre);
+                const indicativo = normalizarTexto(u.indicativo);
+                const tipo = normalizarTexto(u.tipoUnidad);
+                return (nombre && textoId.includes(nombre)) ||
+                    (indicativo && textoId.includes(indicativo)) ||
+                    (tipo && textoId.includes(tipo));
+            }) || null;
+        }
+
+        function actualizarOpcionesTipoUnidadAsignada(valorPreferido = "") {
+            const corp = document.getElementById("ins-corp").value;
+            const grupo = document.getElementById("group-tipo-unidad-asignada");
+            const select = document.getElementById("ins-tipo-unidad-asignada");
+            if (!grupo || !select) return;
+
+            const opciones = tiposAsignacionPorCorp[corp] || [];
+            if (!opciones.length) {
+                grupo.style.display = "none";
+                select.innerHTML = "";
+                return;
+            }
+
+            select.innerHTML = opciones.map(op => `<option value="${op.value}">${op.label}</option>`).join("");
+            if (valorPreferido && opciones.some(op => op.value === valorPreferido)) {
+                select.value = valorPreferido;
+            } else if (!select.value && opciones[0]) {
+                select.value = opciones[0].value;
+            }
+        }
+
+        function obtenerFiltroTipoUnidadAsignada() {
+            const corp = document.getElementById("ins-corp").value;
+            if (corp === "PC") return ""; // PC permite varios elementos en la misma unidad, sin filtro obligatorio.
+            const select = document.getElementById("ins-tipo-unidad-asignada");
+            return select ? (select.value || "") : "";
+        }
+
+        function actualizarOpcionesUnidadAsignada(valorPreferido = "") {
+            const corp = document.getElementById("ins-corp").value;
+            const select = document.getElementById("ins-unidad-asignada");
+            if (!select) return;
+
+            const filtroTipo = obtenerFiltroTipoUnidadAsignada();
+            let unidades = obtenerUnidadesPorCorp(corp);
+            if (filtroTipo) {
+                unidades = unidades.filter(u => u.tipoUnidad === filtroTipo);
+            }
+
+            if (unidades.length === 0) {
+                const mensaje = filtroTipo === "moto"
+                    ? "No hay motopatrullas registradas para esta corporación"
+                    : filtroTipo === "movil"
+                        ? "No hay unidades móviles registradas para esta corporación"
+                        : "No hay unidades registradas para esta corporación";
+                select.innerHTML = `<option value="__NO_UNIDADES__">${mensaje}</option>`;
+                return;
+            }
+
+            select.innerHTML = unidades.map(u => {
+                const icono = u.tipoUnidad === "moto" ? "🏍️" : (u.tipoUnidad === "ambulancia" ? "🚑" : "🚔");
+                return `<option value="${u.id}">${icono} ${u.nombre}</option>`;
+            }).join("");
+
+            if (valorPreferido && unidades.some(u => u.id === valorPreferido)) {
+                select.value = valorPreferido;
+                return;
+            }
+
+            // Si venía de una versión anterior, intenta mantener la unidad usando coincidencia flexible.
+            if (valorPreferido) {
+                const normal = normalizarTexto(valorPreferido);
+                const encontrada = unidades.find(u =>
+                    normal.includes(normalizarTexto(u.nombre)) ||
+                    normal.includes(normalizarTexto(u.indicativo)) ||
+                    normal.includes(normalizarTexto(u.tipoUnidad))
+                );
+                if (encontrada) select.value = encontrada.id;
+            }
+        }
+
+        function conmutarAsignacionUnidad() {
+            const check = document.getElementById("ins-asignar-unidad");
+            const grupoTipo = document.getElementById("group-tipo-unidad-asignada");
+            const grupoUnidad = document.getElementById("group-unidad-asignada");
+            const corp = document.getElementById("ins-corp")?.value || "";
+            if (!check || !grupoUnidad) return;
+
+            const mostrar = check.checked;
+            if (grupoTipo) {
+                // En PC no se fuerza tipo porque varios elementos pueden ir en la misma ambulancia o móvil.
+                grupoTipo.style.display = mostrar && corp !== "PC" ? "flex" : "none";
+            }
+            grupoUnidad.style.display = mostrar ? "flex" : "none";
+            if (mostrar) {
+                actualizarOpcionesTipoUnidadAsignada(document.getElementById("ins-tipo-unidad-asignada")?.value || "");
+                actualizarOpcionesUnidadAsignada(document.getElementById("ins-unidad-asignada")?.value || "");
+            }
+        }
+
+        function obtenerUnidadAsignadaElemento(item) {
+            if (!item || verificarSiEsMando(item.jerarquia)) return null;
+            if (!item.unidadAsignada || item.unidadAsignada === "BASE") return null;
+
+            const exacta = obtenerUnidadPorId(item.unidadAsignada);
+            if (exacta) return exacta;
+
+            const unidadesCorp = obtenerUnidadesPorCorp(item.corp || "");
+            const texto = normalizarTexto(`${item.unidadAsignada || ""} ${item.unidadAsignadaNombre || ""}`);
+            return unidadesCorp.find(u => {
+                const nombre = normalizarTexto(u.nombre);
+                const indicativo = normalizarTexto(u.indicativo);
+                const tipo = normalizarTexto(u.tipoUnidad);
+                return (nombre && texto.includes(nombre)) ||
+                    (indicativo && texto.includes(indicativo)) ||
+                    (tipo && texto.includes(tipo));
+            }) || null;
+        }
+
+        function obtenerFichaUnidadElemento(item) {
+            const unidad = obtenerUnidadAsignadaElemento(item);
+            if (!unidad) return null;
+            return obtenerFichaUnidad(item.corp, unidad.nombre, unidad.tipoUnidad);
+        }
+
+        function obtenerTextoUnidadElemento(item) {
+            if (!item || verificarSiEsMando(item.jerarquia)) return "BASE";
+            if (!item.unidadAsignada || item.unidadAsignada === "BASE") return "BASE / SIN UNIDAD";
+            const unidad = obtenerUnidadAsignadaElemento(item);
+            return unidad ? unidad.nombre : (item.unidadAsignadaNombre || "Unidad asignada");
+        }
+
+        function conmutarCamposFormulario() {
+            const tipo = document.getElementById("ins-tipo").value;
+            const groupTipoUnidad = document.getElementById("group-tipo-unidad");
+            const groupAsignarUnidad = document.getElementById("group-asignar-unidad");
+            const groupUnidadAsignada = document.getElementById("group-unidad-asignada");
+            const groupTipoUnidadAsignada = document.getElementById("group-tipo-unidad-asignada");
+            const sx = document.getElementById("group-sexo");
+            const jg = document.getElementById("group-jerarquia");
+            const gd = document.getElementById("group-guardia");
+            const fc = document.getElementById("group-fecha");
+            const ct = document.getElementById("group-contacto");
+            const lblNombre = document.getElementById("label-nombre");
+            const inputNombre = document.getElementById("ins-nombre");
+            const inputFecha = document.getElementById("ins-fecha-inicio");
+
+            const jerarquiaSeleccionada = document.getElementById("ins-jerarquia").value || "";
+            const esMando = verificarSiEsMando(jerarquiaSeleccionada);
+
+            // Si se selecciona UNIDAD, se ocultan completamente los campos de elementos.
+            if (tipo === "unidad") {
+                groupTipoUnidad.style.display = "flex";
+                if (groupAsignarUnidad) groupAsignarUnidad.style.display = "none";
+                if (groupTipoUnidadAsignada) groupTipoUnidadAsignada.style.display = "none";
+                if (groupUnidadAsignada) groupUnidadAsignada.style.display = "none";
+                jg.style.display = "none";
+                gd.style.display = "none";
+                fc.style.display = "none";
+                ct.style.display = "none";
+                if (sx) sx.style.display = "none";
+                inputFecha.required = false;
+                actualizarOpcionesTipoUnidadPorCorp(document.getElementById("ins-tipo-unidad").value);
+                return;
+            }
+
+            // Si se selecciona ELEMENTO, se oculta el selector de tipo unidad y vuelven los campos de personal.
+            groupTipoUnidad.style.display = "none";
+            jg.style.display = "flex";
+            ct.style.display = "flex";
+            if (sx) sx.style.display = "flex";
+            lblNombre.innerText = "8. Nombre Completo";
+            inputNombre.placeholder = "Ej: Juan Lopez García";
+
+            actualizarAyudaFechaTurno();
+
+            if (esMando) {
+                // Mandos superiores siempre quedan en BASE y no se asignan a unidad.
+                gd.style.display = "none";
+                fc.style.display = "none";
+                if (groupAsignarUnidad) groupAsignarUnidad.style.display = "none";
+                if (groupTipoUnidadAsignada) groupTipoUnidadAsignada.style.display = "none";
+                if (groupUnidadAsignada) groupUnidadAsignada.style.display = "none";
+                inputFecha.required = false;
+            } else {
+                gd.style.display = "flex";
+                fc.style.display = "flex";
+                if (groupAsignarUnidad) groupAsignarUnidad.style.display = "flex";
+                inputFecha.required = true;
+                ponerFechaInicialSiVacia();
+
+                const check = document.getElementById("ins-asignar-unidad");
+                if (check && editIndex === -1) check.checked = true;
+                actualizarOpcionesUnidadAsignada(document.getElementById("ins-unidad-asignada")?.value || "");
+                conmutarAsignacionUnidad();
+            }
+        }
+
+        function actualizarOpcionesJerarquia(callback) {
+            const corp = document.getElementById("ins-corp").value;
+            const selectJg = document.getElementById("ins-jerarquia");
+            selectJg.innerHTML = "";
+            jerarquiasPorCorp[corp].forEach(j => {
+                selectJg.innerHTML += `<option value="${j}">${j}</option>`;
+            });
+            actualizarOpcionesTipoUnidadPorCorp();
+            actualizarOpcionesTipoUnidadAsignada();
+            actualizarOpcionesUnidadAsignada();
+            conmutarCamposFormulario();
+            if (callback && typeof callback === "function") callback();
+        }
+
+        function calcularEstadoTurno(item, corp) {
+            if (verificarSiEsMando(item.jerarquia)) {
+                return { texto: "💼 MANDO SUPERIOR", clase: "mando-badge", esActivo: true, prioridad: 3, vigencia: "Disponibilidad institucional permanente" };
+            }
+
+            if (!item.inicioTurno) {
+                return { texto: "⚠️ SIN FECHA BASE", clase: "fuera-turno", esActivo: false, prioridad: 1, vigencia: "Edita el elemento y captura fecha inicial con hora." };
+            }
+
+            const ahora = new Date();
+            const registroInicial = new Date(item.inicioTurno);
+            if (isNaN(registroInicial.getTime())) {
+                return { texto: "⚠️ FECHA INVÁLIDA", clase: "fuera-turno", esActivo: false, prioridad: 1, vigencia: "Edita el elemento y corrige la fecha inicial." };
+            }
+
+            const cfg = obtenerConfigTurnoPorCorp(corp);
+            const msHora = 60 * 60 * 1000;
+            const msActivo = cfg.horasActivas * msHora;
+            const msCiclo = cfg.horasCiclo * msHora;
+            const formato = { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' };
+
+            // Si todavía no llega la primera fecha capturada, queda fuera de turno hasta ese momento.
+            if (ahora < registroInicial) {
+                return {
+                    texto: "🔴 FUERA DE TURNO",
+                    clase: "fuera-turno",
+                    esActivo: false,
+                    prioridad: 1,
+                    vigencia: `Inicia: ${registroInicial.toLocaleString('es-MX', formato)} • ${cfg.descripcion}`
+                };
+            }
+
+            const tiempoTranscurrido = ahora.getTime() - registroInicial.getTime();
+            const inicioCicloActual = new Date(registroInicial.getTime() + (Math.floor(tiempoTranscurrido / msCiclo) * msCiclo));
+            const finTurnoActual = new Date(inicioCicloActual.getTime() + msActivo);
+            const proximoInicio = new Date(inicioCicloActual.getTime() + msCiclo);
+
+            if (ahora >= inicioCicloActual && ahora < finTurnoActual) {
+                return {
+                    texto: "🟢 EN TURNO",
+                    clase: "en-turno",
+                    esActivo: true,
+                    prioridad: 2,
+                    vigencia: `Base: ${registroInicial.toLocaleString('es-MX', formato)} • Termina: ${finTurnoActual.toLocaleString('es-MX', formato)} • ${cfg.descripcion}`
+                };
+            }
+
+            return {
+                texto: "🔴 FUERA DE TURNO",
+                clase: "fuera-turno",
+                esActivo: false,
+                prioridad: 1,
+                vigencia: `Último turno terminó: ${finTurnoActual.toLocaleString('es-MX', formato)} • Próximo: ${proximoInicio.toLocaleString('es-MX', formato)}`
+            };
+        }
+
+        function agregarAlDirectorio() {
+            const corp = document.getElementById("ins-corp").value;
+            const tipo = document.getElementById("ins-tipo").value;
+            const valorNombre = document.getElementById("ins-nombre").value.trim();
+            const jerarquia = document.getElementById("ins-jerarquia").value;
+            const esMando = verificarSiEsMando(jerarquia);
+
+            let registroData;
+
+            if (tipo === "unidad") {
+                const tipoUnidad = document.getElementById("ins-tipo-unidad").value;
+                let indicativo = valorNombre.toUpperCase();
+
+                if (tipoUnidad === "moto" && !indicativo) {
+                    indicativo = "SIN NÚMERO";
+                }
+
+                if (tipoUnidad !== "moto" && !indicativo) {
+                    notificar("Ingresa el indicativo de la unidad. Ejemplo: SPM-014, FOM-PC-03, FO-PC-021 o P-015.", "warning");
+                    return;
+                }
+
+                registroData = {
+                    corp,
+                    tipo,
+                    tipoUnidad,
+                    indicativo,
+                    nombre: construirNombreUnidad(corp, tipoUnidad, indicativo),
+                    guardia: "",
+                    jerarquia: "",
+                    contacto: "",
+                    inicioTurno: ""
+                };
+            } else {
+                if (!valorNombre) { notificar("Ingresa el nombre del elemento.", "warning"); return; }
+
+                const fechaInicio = !esMando ? document.getElementById("ins-fecha-inicio").value : "";
+                if (!esMando && !fechaInicio) {
+                    notificar("Ingresa la fecha inicial y hora de inicio del turno. Ese dato es obligatorio para recalcular quién está en turno y quién no.", "warning");
+                    document.getElementById("ins-fecha-inicio").focus();
+                    return;
+                }
+                if (!esMando && isNaN(new Date(fechaInicio).getTime())) {
+                    notificar("La fecha inicial del turno no es válida. Corrígela para poder registrar el elemento.", "error");
+                    document.getElementById("ins-fecha-inicio").focus();
+                    return;
+                }
+
+                let unidadAsignada = "BASE";
+                let unidadAsignadaNombre = "BASE";
+                if (!esMando) {
+                    const asignarUnidad = document.getElementById("ins-asignar-unidad")?.checked;
+                    if (asignarUnidad) {
+                        const selectUnidad = document.getElementById("ins-unidad-asignada");
+                        unidadAsignada = selectUnidad ? selectUnidad.value : "";
+                        if (!unidadAsignada || unidadAsignada === "__NO_UNIDADES__") {
+                            notificar("Selecciona en qué unidad está el elemento o desactiva el switch para dejarlo en base/sin unidad.", "warning");
+                            return;
+                        }
+                        unidadAsignadaNombre = selectUnidad.options[selectUnidad.selectedIndex]?.text || "Unidad asignada";
+                    } else {
+                        unidadAsignada = "BASE";
+                        unidadAsignadaNombre = "BASE / SIN UNIDAD";
+                    }
+                }
+
+                registroData = {
+                    corp,
+                    tipo,
+                    nombre: valorNombre.toUpperCase(),
+                    sexo: document.getElementById("ins-sexo")?.value || inferirSexoPorNombre(valorNombre),
+                    guardia: !esMando ? document.getElementById("ins-guardia").value : "",
+                    jerarquia,
+                    contacto: document.getElementById("ins-contacto").value,
+                    inicioTurno: !esMando ? fechaInicio : "",
+                    unidadAsignada,
+                    unidadAsignadaNombre
+                };
+            }
+
+            if (editIndex > -1) {
+                db[editIndex] = registroData;
+                editIndex = -1;
+                document.getElementById("btn-registrar-c5").innerText = "Registrar";
+                document.getElementById("btn-cancelar-edicion").style.display = "none";
+                document.getElementById("form-action-title").innerText = "➕ Registro Inmediato de Recursos";
+                notificar("Recurso actualizado correctamente.", "success");
+            } else {
+                db.push(registroData);
+                notificar("Recurso registrado correctamente.", "success");
+            }
+
+            guardarYActualizar();
+            cancelarEdicion();
+        }
+
+        function iniciarEdicion(index) {
+            editIndex = index;
+            const item = db[index];
+            document.getElementById("form-action-title").innerText = "✏️ Modificando Recurso C5";
+            document.getElementById("ins-corp").value = item.corp;
+            document.getElementById("ins-tipo").value = item.tipo;
+            actualizarOpcionesJerarquia(() => {
+                if (item.tipo === "elemento") {
+                    document.getElementById("ins-jerarquia").value = item.jerarquia;
+                    document.getElementById("ins-guardia").value = item.guardia || "A";
+                    document.getElementById("ins-contacto").value = item.contacto;
+                    document.getElementById("ins-fecha-inicio").value = item.inicioTurno;
+                    document.getElementById("ins-nombre").value = item.nombre;
+                    const selectSexo = document.getElementById("ins-sexo");
+                    if (selectSexo) selectSexo.value = normalizarSexoElemento(item);
+                    const esMandoEdit = verificarSiEsMando(item.jerarquia);
+                    const checkAsignar = document.getElementById("ins-asignar-unidad");
+                    if (checkAsignar) checkAsignar.checked = !esMandoEdit && item.unidadAsignada && item.unidadAsignada !== "BASE";
+                    const unidadEditada = obtenerUnidadAsignadaElemento(item);
+                    if (unidadEditada) actualizarOpcionesTipoUnidadAsignada(unidadEditada.tipoUnidad);
+                    actualizarOpcionesUnidadAsignada(item.unidadAsignada || "");
+                    if (item.unidadAsignada && item.unidadAsignada !== "BASE") {
+                        document.getElementById("ins-unidad-asignada").value = item.unidadAsignada;
+                    }
+                    conmutarAsignacionUnidad();
+                } else {
+                    const tipoUnidad = inferirTipoUnidad(item.corp, item.nombre, item);
+                    actualizarOpcionesTipoUnidadPorCorp(tipoUnidad);
+                    document.getElementById("ins-tipo-unidad").value = tipoUnidad;
+                    actualizarPlaceholderUnidad();
+                    document.getElementById("ins-nombre").value = obtenerIndicativoUnidad(item.corp, tipoUnidad, item.nombre, item);
+                }
+                conmutarCamposFormulario();
+            });
+            document.getElementById("btn-registrar-c5").innerText = "Actualizar";
+            document.getElementById("btn-cancelar-edicion").style.display = "inline-block";
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelarEdicion() {
+            editIndex = -1;
+            document.getElementById("btn-registrar-c5").innerText = "Registrar";
+            document.getElementById("btn-cancelar-edicion").style.display = "none";
+            document.getElementById("form-action-title").innerText = "➕ Registro Inmediato de Recursos";
+
+            // Reinicia el formulario al estado inicial después de agregar, editar o cancelar.
+            document.getElementById("ins-corp").value = "SPM";
+            document.getElementById("ins-tipo").value = "elemento";
+            document.getElementById("ins-nombre").value = "";
+            const selectSexoCancelar = document.getElementById("ins-sexo");
+            if (selectSexoCancelar) selectSexoCancelar.value = "hombre";
+            document.getElementById("ins-contacto").value = "";
+            document.getElementById("ins-fecha-inicio").value = "";
+            document.getElementById("ins-guardia").value = "A";
+            const checkAsignar = document.getElementById("ins-asignar-unidad");
+            if (checkAsignar) checkAsignar.checked = true;
+
+            actualizarOpcionesTipoUnidadPorCorp();
+            actualizarOpcionesTipoUnidadAsignada();
+            actualizarOpcionesUnidadAsignada();
+            actualizarOpcionesJerarquia();
+            conmutarCamposFormulario();
+        }
+
+        function mostrarRevertirEliminacion(itemEliminado, indiceOriginal) {
+            const stack = document.getElementById("notification-stack");
+            if (!stack) return;
+
+            let segundos = 10;
+            let revertido = false;
+            const nombre = itemEliminado?.nombre || "recurso eliminado";
+
+            const toast = document.createElement("div");
+            toast.className = "toast-notification warning";
+            toast.innerHTML = `
+                <div class="toast-icon">↩️</div>
+                <div class="toast-message">
+                    Se eliminó <b>${nombre}</b>.<br>
+                    Tienes 10 segundos para revertir la eliminación.
+                </div>
+                <button class="toast-close" type="button" aria-label="Cerrar notificación">×</button>
+                <div class="toast-actions">
+                    <span class="undo-countdown" id="undo-count-${Date.now()}">${segundos}s</span>
+                    <button class="toast-action-btn undo" type="button">Revertir</button>
+                </div>
+            `;
+
+            const contador = toast.querySelector(".undo-countdown");
+            const cerrar = () => {
+                clearInterval(intervalo);
+                toast.remove();
+            };
+
+            const intervalo = setInterval(() => {
+                segundos--;
+                if (contador) contador.textContent = `${segundos}s`;
+                if (segundos <= 0) {
+                    cerrar();
+                }
+            }, 1000);
+
+            toast.querySelector(".toast-close").addEventListener("click", cerrar);
+            toast.querySelector(".toast-action-btn.undo").addEventListener("click", () => {
+                if (revertido) return;
+                revertido = true;
+
+                const posicion = Math.min(Math.max(indiceOriginal, 0), db.length);
+                db.splice(posicion, 0, itemEliminado);
+                guardarYActualizar();
+                cerrar();
+                notificar("Eliminación revertida correctamente.", "success");
+            });
+
+            stack.appendChild(toast);
+        }
+
+        function eliminarRegistro(index) {
+            const item = db[index];
+            const nombre = item?.nombre || "este recurso";
+            confirmarNotificacion(`¿Eliminar ${nombre}?`, () => {
+                const itemEliminado = db.splice(index, 1)[0];
+                guardarYActualizar();
+                mostrarRevertirEliminacion(itemEliminado, index);
+            });
+        }
+
+
+        function limpiarTextoCopia(valor) {
+            return (valor || "").toString().replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+        }
+
+        function copiarAlPortapapeles(texto) {
+            const textoFinal = (texto || "").trim();
+            if (!textoFinal) {
+                notificar("No hay información para copiar.", "warning");
+                return;
+            }
+
+            const exito = () => notificar("Información copiada al portapapeles.", "success");
+            const fallback = () => {
+                const area = document.createElement("textarea");
+                area.value = textoFinal;
+                area.setAttribute("readonly", "");
+                area.style.position = "fixed";
+                area.style.left = "-9999px";
+                document.body.appendChild(area);
+                area.select();
+                try {
+                    document.execCommand("copy");
+                    exito();
+                } catch (e) {
+                    notificar("No se pudo copiar automáticamente. Selecciona y copia manualmente.", "error");
+                }
+                area.remove();
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(textoFinal).then(exito).catch(fallback);
+            } else {
+                fallback();
+            }
+        }
+
+        function copiarInformacionElemento(index) {
+            const item = db[index];
+            if (!item || item.tipo !== "elemento") {
+                notificar("No se encontró la información del elemento.", "warning");
+                return;
+            }
+            const corp = item.corp || "";
+            const turno = calcularEstadoTurno(item, corp);
+            const esMando = verificarSiEsMando(item.jerarquia);
+            const lineas = [
+                "INFORMACIÓN DEL ELEMENTO",
+                `Corporación: ${nombresCorps[corp] || corp}`,
+                `Jerarquía/Rango: ${item.jerarquia || "Sin rango"}`,
+                `Nombre: ${item.nombre || "Sin nombre"}`,
+                `Sexo: ${obtenerEtiquetaSexoElemento(item).replace(/^[^ ]+ /, "")}`,
+                `Celular: ${item.contacto || "Sin teléfono"}`,
+                esMando ? "Ubicación: BASE" : `Unidad asignada: ${obtenerTextoUnidadElemento(item)}`,
+                !esMando ? `Guardia/Grupo: ${item.guardia || "S/G"}` : "",
+                !esMando ? `Estado: ${limpiarTextoCopia(turno.texto)}` : "Estado: MANDO SUPERIOR",
+                !esMando ? `Fecha inicial: ${item.inicioTurno || "Sin fecha base"}` : "",
+                `Vigencia: ${limpiarTextoCopia(turno.vigencia)}`
+            ].filter(Boolean);
+
+            copiarAlPortapapeles(lineas.join("\n"));
+        }
+
+        function copiarInformacionUnidad(index) {
+            const item = db[index];
+            if (!item || item.tipo !== "unidad") {
+                notificar("No se encontró la información de la unidad.", "warning");
+                return;
+            }
+            const corp = item.corp || "";
+            const tipoUnidadGuardada = inferirTipoUnidad(corp, item.nombre, item);
+            const fichaUnidad = obtenerFichaUnidad(corp, item.nombre, tipoUnidadGuardada);
+            const tipoUnidad = fichaUnidad ? fichaUnidad.tipo : "Unidad / Vehículo móvil";
+            const indicativoUnidad = obtenerIndicativoUnidad(corp, tipoUnidadGuardada, item.nombre, item) || item.indicativo || "S/I";
+            const lineas = [
+                "INFORMACIÓN DE LA UNIDAD",
+                `Corporación: ${nombresCorps[corp] || corp}`,
+                `Tipo: ${tipoUnidad}`,
+                `Nombre: ${item.nombre || "Sin nombre"}`,
+                `Indicativo: ${indicativoUnidad}`,
+                "Ubicación: Unidades / Móviles"
+            ];
+
+            copiarAlPortapapeles(lineas.join("\n"));
+        }
+
+
+        function copiarCampoElemento(index, campo) {
+            const item = db[index];
+            if (!item || item.tipo !== "elemento") {
+                notificar("No se encontró la información del elemento.", "warning");
+                return;
+            }
+
+            const corp = item.corp || "";
+            const turno = calcularEstadoTurno(item, corp);
+            const esMando = verificarSiEsMando(item.jerarquia);
+            const campos = {
+                nombre: item.nombre || "Sin nombre",
+                celular: item.contacto || "Sin teléfono",
+                sexo: obtenerEtiquetaSexoElemento(item).replace(/^[^ ]+ /, ""),
+                unidad: esMando ? "BASE" : obtenerTextoUnidadElemento(item),
+                rango: item.jerarquia || "Sin rango",
+                guardia: !esMando ? (item.guardia || "S/G") : "MANDO SUPERIOR",
+                estado: esMando ? "MANDO SUPERIOR" : limpiarTextoCopia(turno.texto),
+                corporacion: nombresCorps[corp] || corp
+            };
+
+            copiarAlPortapapeles(campos[campo] || "");
+        }
+
+        function copiarCampoUnidad(index, campo) {
+            const item = db[index];
+            if (!item || item.tipo !== "unidad") {
+                notificar("No se encontró la información de la unidad.", "warning");
+                return;
+            }
+
+            const corp = item.corp || "";
+            const tipoUnidadGuardada = inferirTipoUnidad(corp, item.nombre, item);
+            const fichaUnidad = obtenerFichaUnidad(corp, item.nombre, tipoUnidadGuardada);
+            const tipoUnidad = fichaUnidad ? fichaUnidad.tipo : "Unidad / Vehículo móvil";
+            const indicativoUnidad = obtenerIndicativoUnidad(corp, tipoUnidadGuardada, item.nombre, item) || item.indicativo || "S/I";
+            const campos = {
+                nombre: item.nombre || "Sin nombre",
+                indicativo: indicativoUnidad,
+                tipo: tipoUnidad,
+                corporacion: nombresCorps[corp] || corp
+            };
+
+            copiarAlPortapapeles(campos[campo] || "");
+        }
+
+        function cambiarFiltroSeccion(corp, tipo) { controlPestanas[corp] = tipo; construirTableroUI(); }
+
+
+        function obtenerTipoUnidadAsignadaParaGrupo(item) {
+            const unidad = obtenerUnidadAsignadaElemento(item);
+            if (unidad && unidad.tipoUnidad) return unidad.tipoUnidad;
+            return "movil";
+        }
+
+        function obtenerImagenGrupoPorTipo(corp, tipoUnidad) {
+            if (corp === "SPM") return tipoUnidad === "moto" ? "SPM MOTO.png" : "SPM MOVIL.png";
+            if (corp === "TRVM") return tipoUnidad === "moto" ? "TRVM MOTO.png" : "TRVM MOVIL.png";
+            if (corp === "PC") return tipoUnidad === "ambulancia" ? "PC MEDICO.png" : "PC MOVIL.png";
+            return "";
+        }
+
+        function etiquetaGrupoDetallado(corp, estado, tipoUnidad) {
+            const tipoTxt = tipoUnidad === "moto" ? "MOTOPATRULLA" : "UNIDAD MÓVIL";
+            if (corp === "SPM") return `${estado === "activo" ? "🟢 POLICÍAS EN TURNO" : "🔴 POLICÍAS FUERA DE TURNO"} • ${tipoTxt}`;
+            if (corp === "TRVM") return `${estado === "activo" ? "🟢 OFICIALES DE TRÁNSITO EN TURNO" : "🔴 OFICIALES DE TRÁNSITO FUERA DE TURNO"} • ${tipoTxt}`;
+            return tipoTxt;
+        }
+
+        function obtenerColorMandoPorCorporacion(corp) {
+            const coloresMando = {
+                SPM: "#1e40af",   // Seguridad Pública - azul
+                PC: "#15803d",    // Protección Civil - verde
+                TRVM: "#ca8a04"   // Tránsito Vial - amarillo
+            };
+            return coloresMando[corp] || "#2563eb";
+        }
+
+        function obtenerEstiloTarjetaElemento(item, turno, esMando) {
+            if (esMando) {
+                return `border-left: 5px solid ${obtenerColorMandoPorCorporacion(item.corp)};`;
+            }
+
+            return turno.esActivo
+                ? "border-left: 5px solid var(--en-turno);"
+                : "border-left: 5px solid var(--fuera-turno);";
+        }
+
+        function obtenerEstiloBadgeMando(item, esMando) {
+            if (!esMando) return "";
+
+            const estilos = {
+                SPM: 'style="background:#dbeafe; color:#1e40af; border:1px solid #93c5fd;"',
+                PC: 'style="background:#dcfce7; color:#15803d; border:1px solid #86efac;"',
+                TRVM: 'style="background:#fef3c7; color:#92400e; border:1px solid #facc15;"'
+            };
+
+            return estilos[item.corp] || "";
+        }
+
+        function construirTableroUI() {
+            const board = document.getElementById("directorio-board");
+            if (!board) return;
+            let subGridHTML = "";
+
+            ["SPM", "PC", "TRVM"].forEach(c => {
+                const filtroActual = controlPestanas[c];
+                let contador = 0;
+
+                let bloquesEstructurados = { mandos: [], activosMedicos: [], activosBrigadas: [], inactivosMedicos: [], inactivosBrigadas: [], activosMovil: [], activosMoto: [], inactivosMovil: [], inactivosMoto: [] };
+                let unidadesHTML = "";
+
+                db.forEach((item, originalIndex) => {
+                    if (item.corp === c && item.tipo === filtroActual) {
+                        contador++;
+                        if (item.tipo === "elemento") {
+                            const turno = calcularEstadoTurno(item, c);
+                            const esMando = verificarSiEsMando(item.jerarquia);
+
+                            // Clasificador por corporación:
+                            // Solo Protección Civil tiene área médica; Policía y Tránsito son operativos.
+                            const jUpper = item.jerarquia.toUpperCase();
+                            const esDeSalud = (c === "PC") && (
+                                jUpper.includes("MEDICO") ||
+                                jUpper.includes("PARAMEDICO") ||
+                                jUpper.includes("OPERADOR-MEDICA")
+                            );
+
+                            const etiquetasCorp = etiquetasPorCorp[c] || etiquetasPorCorp["PC"];
+                            let etiquetaSubArea = !esMando ? (esDeSalud ? etiquetasCorp.areaSalud : etiquetasCorp.areaOperativa) : "";
+                            const unidadAsignadaElemento = !esMando ? obtenerUnidadAsignadaElemento(item) : null;
+                            const etiquetaUnidadAsignadaHTML = unidadAsignadaElemento
+                                ? `<span class="assigned-unit-chip">${unidadAsignadaElemento.tipoUnidad === "moto" ? "🏍️" : (unidadAsignadaElemento.tipoUnidad === "ambulancia" ? "🚑" : "🚔")} ${unidadAsignadaElemento.nombre}</span>`
+                                : "";
+                            const claseSexoTarjeta = obtenerClaseSexoElemento(item);
+                            const etiquetaSexoHTML = `<span class="status-badge sexo-badge ${claseSexoTarjeta}">${obtenerEtiquetaSexoElemento(item)}</span>`;
+
+                            const HTMLTarjeta = `
+                            <div class="data-card ${claseSexoTarjeta}" style="${obtenerEstiloTarjetaElemento(item, turno, esMando)}">
+                                <span class="status-badge ${turno.clase}" ${obtenerEstiloBadgeMando(item, esMando)}>${turno.texto}</span>
+                                ${etiquetaSexoHTML}
+                                ${!esMando ? `<span class="status-badge guardia-badge">🛡️ Gpo: ${item.guardia || 'S/G'}</span>` : ''}
+                                ${etiquetaSubArea ? `<span class="status-badge area-badge">${etiquetaSubArea}</span>` : ''}
+                                ${etiquetaUnidadAsignadaHTML}
+                                <div class="card-title">${item.jerarquia}: ${item.nombre}</div>
+                                <div class="card-meta">📱 Celular: <b>${item.contacto || 'Sin Teléfono'}</b></div>
+                                ${!esMando ? `<div class="card-meta">🚔 Unidad asignada: <b>${obtenerTextoUnidadElemento(item)}</b></div>` : `<div class="card-meta">🏢 Ubicación: <b>BASE</b></div>`}
+                                <div class="card-meta" style="font-weight: 600; color: #475569;">⏱️ ${turno.vigencia}</div>
+                                <div class="copy-field-list">
+                                    <button class="copy-chip" type="button" onclick="copiarCampoElemento(${originalIndex}, 'nombre')">📋 Nombre</button>
+                                    <button class="copy-chip" type="button" onclick="copiarCampoElemento(${originalIndex}, 'celular')">📋 Celular</button>
+                                    <button class="copy-chip" type="button" onclick="copiarCampoElemento(${originalIndex}, 'unidad')">📋 ${esMando ? 'Base' : 'Unidad'}</button>
+                                    <button class="copy-chip" type="button" onclick="copiarCampoElemento(${originalIndex}, 'rango')">📋 Rango</button>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="btn-card-action edit" title="Editar" onclick="iniciarEdicion(${originalIndex})">✏️</button>
+                                    <button class="btn-card-action delete" title="Eliminar" onclick="eliminarRegistro(${originalIndex})">✕</button>
+                                </div>
+                            </div>
+                        `;
+
+                            if (esMando) bloquesEstructurados.mandos.push(HTMLTarjeta);
+                            else if (c !== "PC") {
+                                const tipoAsignadoGrupo = obtenerTipoUnidadAsignadaParaGrupo(item);
+                                if (turno.prioridad === 2) {
+                                    if (tipoAsignadoGrupo === "moto") bloquesEstructurados.activosMoto.push(HTMLTarjeta);
+                                    else bloquesEstructurados.activosMovil.push(HTMLTarjeta);
+                                } else {
+                                    if (tipoAsignadoGrupo === "moto") bloquesEstructurados.inactivosMoto.push(HTMLTarjeta);
+                                    else bloquesEstructurados.inactivosMovil.push(HTMLTarjeta);
+                                }
+                            } else if (turno.prioridad === 2) {
+                                if (esDeSalud) bloquesEstructurados.activosMedicos.push(HTMLTarjeta);
+                                else bloquesEstructurados.activosBrigadas.push(HTMLTarjeta);
+                            } else {
+                                if (esDeSalud) bloquesEstructurados.inactivosMedicos.push(HTMLTarjeta);
+                                else bloquesEstructurados.inactivosBrigadas.push(HTMLTarjeta);
+                            }
+                        } else {
+                            const tipoUnidadGuardada = inferirTipoUnidad(c, item.nombre, item);
+                            const fichaUnidad = obtenerFichaUnidad(c, item.nombre, tipoUnidadGuardada);
+                            const imagenUnidadHTML = fichaUnidad
+                                ? `<img src="${fichaUnidad.imagen}" alt="${fichaUnidad.tipo}" class="unit-card-img">`
+                                : `<div class="unit-placeholder">🚔 Sin imagen asignada para esta unidad</div>`;
+                            const tipoUnidad = fichaUnidad ? fichaUnidad.tipo : "Unidad / Vehículo móvil";
+                            const indicativoUnidad = obtenerIndicativoUnidad(c, tipoUnidadGuardada, item.nombre, item) || (fichaUnidad ? fichaUnidad.indicativo : "S/I");
+
+                            unidadesHTML += `
+                            <div class="data-card" style="border-left: 4px solid #475569;">
+                                ${imagenUnidadHTML}
+                                <div class="unit-card-title">
+                                    <div class="card-title" style="margin:0; padding-right:0;">🚔 ${item.nombre}</div>
+                                    <span class="unit-indicativo-badge">${indicativoUnidad}</span>
+                                </div>
+                                <span class="unit-type-badge">${tipoUnidad}</span>
+                                <div class="card-meta">🏢 Corporación: <b>${nombresCorps[c]}</b></div>
+                                <div class="card-meta">📌 Pestaña: <b>Unidades / Móviles</b></div>
+                                <div class="copy-field-list">
+                                    <button class="copy-chip" type="button" onclick="copiarCampoUnidad(${originalIndex}, 'nombre')">📋 Nombre</button>
+                                    <button class="copy-chip" type="button" onclick="copiarCampoUnidad(${originalIndex}, 'indicativo')">📋 Indicativo</button>
+                                    <button class="copy-chip" type="button" onclick="copiarCampoUnidad(${originalIndex}, 'tipo')">📋 Tipo</button>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="btn-card-action edit" title="Editar" onclick="iniciarEdicion(${originalIndex})">✏️</button>
+                                    <button class="btn-card-action delete" title="Eliminar" onclick="eliminarRegistro(${originalIndex})">✕</button>
+                                </div>
+                            </div>
+                        `;
+                        }
+                    }
+                });
+
+                let cuerpoColumnaHTML = "";
+                const etiquetasCorp = etiquetasPorCorp[c] || etiquetasPorCorp["PC"];
+                if (filtroActual === "elemento") {
+                    // 1. MANDOS SUPERIORES: todos van visualmente en la BASE de su corporación.
+                    if (bloquesEstructurados.mandos.length > 0) {
+                        let imgBase = imagenesPorGrupo[c]?.["MANDOS"] ? `<img src="${imagenesPorGrupo[c]["MANDOS"]}" class="group-visual-banner base-banner" alt="Base ${nombresCorps[c]}">` : "";
+                        cuerpoColumnaHTML += `<div class="group-wrapper"><div class="group-header" style="background:#dbeafe; color:#1e40af;">🏢 MANDOS SUPERIORES EN BASE</div>${imgBase}${bloquesEstructurados.mandos.join('')}</div>`;
+                    }
+                    if (c !== "PC") {
+                        // SPM y TRVM: se separa explícitamente si el elemento está en MÓVIL o MOTOPATRULLA.
+                        const gruposDetallados = [
+                            { key: "activosMovil", estado: "activo", tipo: "movil", colapsable: false },
+                            { key: "activosMoto", estado: "activo", tipo: "moto", colapsable: false },
+                            { key: "inactivosMovil", estado: "inactivo", tipo: "movil", colapsable: true },
+                            { key: "inactivosMoto", estado: "inactivo", tipo: "moto", colapsable: true }
+                        ];
+
+                        gruposDetallados.forEach(g => {
+                            if (!bloquesEstructurados[g.key].length) return;
+                            const imgUnidad = obtenerImagenGrupoPorTipo(c, g.tipo);
+                            const img = imgUnidad ? `<img src="${imgUnidad}" class="group-visual-banner unit-banner" alt="${g.tipo} ${nombresCorps[c]}">` : "";
+                            const etiqueta = etiquetaGrupoDetallado(c, g.estado, g.tipo);
+
+                            if (!g.colapsable) {
+                                cuerpoColumnaHTML += `<div class="group-wrapper"><div class="group-header active-group">${etiqueta}</div>${img}${bloquesEstructurados[g.key].join('')}</div>`;
+                                return;
+                            }
+
+                            const idG = `${c}_${g.tipo.toUpperCase()}`;
+                            const colapsado = estadosColapsados[idG] ?? true;
+                            cuerpoColumnaHTML += `
+                            <div class="group-wrapper">
+                                <div class="group-header inactive-group" onclick="toggleGrupo('${idG}')">
+                                    ${etiqueta}
+                                    <button class="btn-toggle-view">${colapsado ? 'VER ➕' : 'OCULTAR ➖'}</button>
+                                </div>
+                                <div class="collapsible-content ${colapsado ? 'collapsed' : ''}">${img}${bloquesEstructurados[g.key].join('')}</div>
+                            </div>`;
+                        });
+                    } else {
+                        // PC: puede haber varios elementos en una misma unidad. Se conserva agrupación médicos/brigada.
+                        if (bloquesEstructurados.activosMedicos.length > 0) {
+                            let img = imagenesPorGrupo[c]?.["MEDICOS"] ? `<img src="${imagenesPorGrupo[c]["MEDICOS"]}" class="group-visual-banner unit-banner" alt="Unidad médica ${nombresCorps[c]}">` : "";
+                            cuerpoColumnaHTML += `<div class="group-wrapper"><div class="group-header active-group">${etiquetasCorp.activosSalud}</div>${img}${bloquesEstructurados.activosMedicos.join('')}</div>`;
+                        }
+                        if (bloquesEstructurados.activosBrigadas.length > 0) {
+                            let img = imagenesPorGrupo[c]?.["BRIGADAS"] ? `<img src="${imagenesPorGrupo[c]["BRIGADAS"]}" class="group-visual-banner unit-banner" alt="Unidad operativa ${nombresCorps[c]}">` : "";
+                            cuerpoColumnaHTML += `<div class="group-wrapper"><div class="group-header active-group">${etiquetasCorp.activosOperativos}</div>${img}${bloquesEstructurados.activosBrigadas.join('')}</div>`;
+                        }
+                        if (bloquesEstructurados.inactivosMedicos.length > 0) {
+                            let idG = `${c}_MEDICOS`;
+                            let colapsado = estadosColapsados[idG];
+                            let img = imagenesPorGrupo[c]?.["MEDICOS"] ? `<img src="${imagenesPorGrupo[c]["MEDICOS"]}" class="group-visual-banner unit-banner" alt="Unidad médica ${nombresCorps[c]}">` : "";
+                            cuerpoColumnaHTML += `
+                            <div class="group-wrapper">
+                                <div class="group-header inactive-group" onclick="toggleGrupo('${idG}')">
+                                    ${etiquetasCorp.inactivosSalud}
+                                    <button class="btn-toggle-view">${colapsado ? 'VER ➕' : 'OCULTAR ➖'}</button>
+                                </div>
+                                <div class="collapsible-content ${colapsado ? 'collapsed' : ''}">${img}${bloquesEstructurados.inactivosMedicos.join('')}</div>
+                            </div>`;
+                        }
+                        if (bloquesEstructurados.inactivosBrigadas.length > 0) {
+                            let idG = `${c}_BRIGADAS`;
+                            let colapsado = estadosColapsados[idG];
+                            let img = imagenesPorGrupo[c]?.["BRIGADAS"] ? `<img src="${imagenesPorGrupo[c]["BRIGADAS"]}" class="group-visual-banner unit-banner" alt="Unidad operativa ${nombresCorps[c]}">` : "";
+                            cuerpoColumnaHTML += `
+                            <div class="group-wrapper">
+                                <div class="group-header inactive-group" onclick="toggleGrupo('${idG}')">
+                                    ${etiquetasCorp.inactivosOperativos}
+                                    <button class="btn-toggle-view">${colapsado ? 'VER ➕' : 'OCULTAR ➖'}</button>
+                                </div>
+                                <div class="collapsible-content ${colapsado ? 'collapsed' : ''}">${img}${bloquesEstructurados.inactivosBrigadas.join('')}</div>
+                            </div>`;
+                        }
+                    }
+                } else { cuerpoColumnaHTML = unidadesHTML; }
+
+                if (contador === 0) cuerpoColumnaHTML = `<div class="empty-label">Sin registros actuales</div>`;
+
+                subGridHTML += `
+                <div class="column-corp">
+                    <div class="column-header ${c.toLowerCase()}"><b>${c}</b> • ${nombresCorps[c]}</div>
+                    <div class="segmented-control">
+                        <button class="segment-btn ${filtroActual === 'elemento' ? 'active' : ''}" onclick="cambiarFiltroSeccion('${c}', 'elemento')">👤 Personal</button>
+                        <button class="segment-btn ${filtroActual === 'unidad' ? 'active' : ''}" onclick="cambiarFiltroSeccion('${c}', 'unidad')">🚔 Unidades / Móviles</button>
+                    </div>
+                    <div class="list-container">${cuerpoColumnaHTML}</div>
+                </div>
+            `;
+            });
+
+            board.innerHTML = subGridHTML;
+        }
+
+        function crearRespaldoActualJSON(tipoRespaldo = "automatico") {
+            const datosActuales = Array.isArray(db) ? db : [];
+            const ahora = new Date();
+            const resumen = datosActuales.reduce((acc, item) => {
+                const corp = item.corp || "SIN_CORPORACION";
+                acc[corp] = acc[corp] || { total: 0, elementos: 0, unidades: 0 };
+                acc[corp].total++;
+                if (item.tipo === "unidad") acc[corp].unidades++;
+                if (item.tipo === "elemento") acc[corp].elementos++;
+                return acc;
+            }, {});
+
+            return {
+                sistema: "C5 911 - Panel Operativo en Tiempo Real",
+                descripcion: "Respaldo completo de elementos, mandos, unidades, turnos y asignaciones.",
+                tipoRespaldo,
+                fechaExportacion: ahora.toLocaleString("es-MX"),
+                fechaExportacionISO: ahora.toISOString(),
+                totalRegistros: datosActuales.length,
+                resumenPorCorporacion: resumen,
+                registros: datosActuales
+            };
+        }
+
+        function guardarUltimoJSONEnNavegador(respaldo) {
+            try {
+                if (!respaldo || !Array.isArray(respaldo.registros)) return;
+                localStorage.setItem(CLAVE_ULTIMO_JSON_C5, JSON.stringify(respaldo));
+                localStorage.setItem(CLAVE_ULTIMO_JSON_ISO_C5, respaldo.fechaExportacionISO || new Date().toISOString());
+            } catch (error) {
+                console.warn("No se pudo guardar la copia automática del último JSON:", error);
+            }
+        }
+
+        function cargarUltimoJSONGuardadoAutomatico(manual = false) {
+            try {
+                const ultimoJSON = localStorage.getItem(CLAVE_ULTIMO_JSON_C5);
+                if (!ultimoJSON) {
+                    if (manual) notificar("Todavía no hay un JSON guardado automáticamente. Primero usa 💾 Guardar JSON o carga uno con 📂 Cargar JSON.", "warning", 5200);
+                    return false;
+                }
+
+                const respaldo = JSON.parse(ultimoJSON);
+                const registros = extraerRegistrosDeJSON(respaldo);
+
+                if (!validarRegistrosJSON(registros)) {
+                    if (manual) notificar("El último JSON guardado no tiene formato válido.", "error", 5200);
+                    return false;
+                }
+
+                db = registros.map(item => ({ ...item }));
+                localStorage.setItem(CLAVE_DATOS_C5, JSON.stringify(db));
+                asegurarUnidadesBase();
+
+                if (typeof cancelarEdicion === "function") cancelarEdicion();
+                construirTableroUI();
+
+                if (manual) {
+                    const fecha = respaldo.fechaExportacion || respaldo.fechaExportacionISO || "fecha no disponible";
+                    notificar(`Último JSON cargado automáticamente: ${db.length} registros. Fecha: ${fecha}`, "success", 6200);
+                }
+
+                return true;
+            } catch (error) {
+                console.error(error);
+                if (manual) notificar("No se pudo leer el último JSON guardado automáticamente.", "error", 5200);
+                return false;
+            }
+        }
+
+        function abrirCargadorJSON() {
+            const input = document.getElementById("input-cargar-json");
+            if (input) input.click();
+        }
+
+        function extraerRegistrosDeJSON(datosJSON) {
+            // Acepta dos formatos:
+            // 1) El respaldo completo que genera este sistema: { registros: [...] }
+            // 2) Un arreglo directo: [ {...}, {...} ]
+            if (Array.isArray(datosJSON)) return datosJSON;
+            if (datosJSON && Array.isArray(datosJSON.registros)) return datosJSON.registros;
+            if (datosJSON && Array.isArray(datosJSON.data)) return datosJSON.data;
+            if (datosJSON && Array.isArray(datosJSON.db)) return datosJSON.db;
+            return null;
+        }
+
+        function validarRegistrosJSON(registros) {
+            if (!Array.isArray(registros)) return false;
+            return registros.every(item => item && typeof item === "object" && item.corp && item.tipo && item.nombre);
+        }
+
+        function cargarDatosDesdeJSON(event) {
+            const archivo = event?.target?.files?.[0];
+            if (!archivo) return;
+
+            const lector = new FileReader();
+
+            lector.onload = function(e) {
+                try {
+                    const contenido = e.target.result;
+                    const datosJSON = JSON.parse(contenido);
+                    const registros = extraerRegistrosDeJSON(datosJSON);
+
+                    if (!validarRegistrosJSON(registros)) {
+                        notificar("El JSON no tiene el formato correcto. Debe ser el respaldo generado por este sistema.", "error", 5200);
+                        return;
+                    }
+
+                    db = registros.map(item => ({ ...item }));
+                    localStorage.setItem(CLAVE_DATOS_C5, JSON.stringify(db));
+
+                    // Conserva las unidades base obligatorias y corrige datos antiguos sin borrar el JSON importado.
+                    asegurarUnidadesBase();
+
+                    const respaldoImportado = datosJSON && Array.isArray(datosJSON.registros)
+                        ? { ...datosJSON, registros: db, fechaExportacionISO: datosJSON.fechaExportacionISO || new Date().toISOString() }
+                        : crearRespaldoActualJSON("importado");
+                    guardarUltimoJSONEnNavegador(respaldoImportado);
+
+                    if (typeof cancelarEdicion === "function") cancelarEdicion();
+                    guardarYActualizar();
+
+                    notificar(`JSON cargado correctamente y guardado como último respaldo: ${db.length} registros restaurados.`, "success", 5200);
+                } catch (error) {
+                    console.error(error);
+                    notificar("No se pudo cargar el JSON. Verifica que sea un archivo .json válido.", "error", 5200);
+                } finally {
+                    event.target.value = "";
+                }
+            };
+
+            lector.onerror = function() {
+                notificar("No se pudo leer el archivo JSON seleccionado.", "error", 5200);
+                event.target.value = "";
+            };
+
+            lector.readAsText(archivo, "utf-8");
+        }
+
+
+        function actualizarInputRutaJSON(texto = "") {
+            const input = document.getElementById("ruta-json-guardado");
+            if (!input) return;
+
+            const carpetaGuardada = localStorage.getItem(CLAVE_NOMBRE_CARPETA_JSON_C5) || "";
+            input.value = texto || (carpetaGuardada ? `📁 ${carpetaGuardada}` : "");
+            input.placeholder = carpetaGuardada
+                ? `Ruta seleccionada: ${carpetaGuardada}`
+                : "Sin ruta seleccionada: el JSON se descargará normal";
+        }
+
+        function abrirDBRutaJSON() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error("IndexedDB no disponible"));
+                    return;
+                }
+
+                const request = indexedDB.open(DB_RUTA_JSON_C5, 1);
+
+                request.onupgradeneeded = function () {
+                    const database = request.result;
+                    if (!database.objectStoreNames.contains(STORE_RUTA_JSON_C5)) {
+                        database.createObjectStore(STORE_RUTA_JSON_C5);
+                    }
+                };
+
+                request.onsuccess = function () {
+                    resolve(request.result);
+                };
+
+                request.onerror = function () {
+                    reject(request.error);
+                };
+            });
+        }
+
+        async function guardarHandleCarpetaJSON(handle) {
+            const database = await abrirDBRutaJSON();
+            return new Promise((resolve, reject) => {
+                const tx = database.transaction(STORE_RUTA_JSON_C5, "readwrite");
+                tx.objectStore(STORE_RUTA_JSON_C5).put(handle, ID_CARPETA_JSON_C5);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function obtenerHandleCarpetaJSON() {
+            try {
+                const database = await abrirDBRutaJSON();
+                return await new Promise((resolve, reject) => {
+                    const tx = database.transaction(STORE_RUTA_JSON_C5, "readonly");
+                    const request = tx.objectStore(STORE_RUTA_JSON_C5).get(ID_CARPETA_JSON_C5);
+                    request.onsuccess = () => resolve(request.result || null);
+                    request.onerror = () => reject(request.error);
+                });
+            } catch (error) {
+                console.warn("No se pudo leer la carpeta JSON guardada:", error);
+                return null;
+            }
+        }
+
+        async function seleccionarRutaJSON() {
+            if (!window.showDirectoryPicker) {
+                notificar("Tu navegador no permite elegir una ruta real desde HTML. Usa Chrome o Edge actualizado. Mientras tanto, el JSON se descargará normal.", "warning", 6500);
+                return;
+            }
+
+            try {
+                const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+                const permiso = await handle.requestPermission({ mode: "readwrite" });
+
+                if (permiso !== "granted") {
+                    notificar("No se autorizó guardar en esa ruta. El JSON se descargará normal.", "warning", 5200);
+                    return;
+                }
+
+                await guardarHandleCarpetaJSON(handle);
+                localStorage.setItem(CLAVE_NOMBRE_CARPETA_JSON_C5, handle.name);
+                actualizarInputRutaJSON(`📁 ${handle.name}`);
+                notificar(`Ruta JSON seleccionada: ${handle.name}. Desde ahora Guardar JSON intentará guardar ahí.`, "success", 6200);
+            } catch (error) {
+                if (error && error.name === "AbortError") return;
+                console.error(error);
+                notificar("No se pudo seleccionar la ruta. El JSON se descargará normal.", "error", 5200);
+            }
+        }
+
+        async function obtenerCarpetaJSONConPermiso() {
+            if (!window.showDirectoryPicker) return null;
+
+            const handle = await obtenerHandleCarpetaJSON();
+            if (!handle) return null;
+
+            try {
+                let permiso = await handle.queryPermission({ mode: "readwrite" });
+                if (permiso !== "granted") {
+                    permiso = await handle.requestPermission({ mode: "readwrite" });
+                }
+
+                if (permiso !== "granted") return null;
+                return handle;
+            } catch (error) {
+                console.warn("Sin permiso para usar la ruta JSON guardada:", error);
+                return null;
+            }
+        }
+
+        async function guardarJSONEnRutaSeleccionada(nombreArchivo, contenidoJSON) {
+            const handle = await obtenerCarpetaJSONConPermiso();
+            if (!handle) return false;
+
+            try {
+                const archivoHandle = await handle.getFileHandle(nombreArchivo, { create: true });
+                const writable = await archivoHandle.createWritable();
+                await writable.write(contenidoJSON);
+                await writable.close();
+
+                localStorage.setItem(CLAVE_NOMBRE_CARPETA_JSON_C5, handle.name);
+                actualizarInputRutaJSON(`📁 ${handle.name}`);
+                notificar(`JSON guardado en la ruta seleccionada: ${handle.name}/${nombreArchivo}`, "success", 6500);
+                return true;
+            } catch (error) {
+                console.error(error);
+                notificar("No se pudo guardar en la ruta seleccionada. Se descargará el JSON de forma normal.", "warning", 6500);
+                return false;
+            }
+        }
+
+        function descargarJSONNormal(nombreArchivo, contenidoJSON) {
+            const blob = new Blob([contenidoJSON], { type: "application/json;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+
+            const enlace = document.createElement("a");
+            enlace.href = url;
+            enlace.download = nombreArchivo;
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            notificar("Datos guardados en archivo JSON y marcados como último JSON automático.", "success");
+        }
+
+        function inicializarRutaJSONGuardada() {
+            actualizarInputRutaJSON();
+        }
+
+        async function descargarDatosJSON() {
+            try {
+                const respaldo = crearRespaldoActualJSON("exportacion-manual");
+                guardarUltimoJSONEnNavegador(respaldo);
+
+                const json = JSON.stringify(respaldo, null, 2);
+                const fechaArchivo = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+                const nombreArchivo = `respaldo_c5_911_${fechaArchivo}.json`;
+
+                const guardadoEnRuta = await guardarJSONEnRutaSeleccionada(nombreArchivo, json);
+                if (guardadoEnRuta) return;
+
+                descargarJSONNormal(nombreArchivo, json);
+            } catch (error) {
+                console.error(error);
+                notificar("No se pudo guardar el archivo JSON. Revisa la consola del navegador.", "error");
+            }
+        }
+
+        function guardarYActualizar() {
+            localStorage.setItem(CLAVE_DATOS_C5, JSON.stringify(db));
+            guardarUltimoJSONEnNavegador(crearRespaldoActualJSON("autosave"));
+            construirTableroUI();
+        }
+
+        inicializarRutaJSONGuardada();
+        actualizarOpcionesTipoUnidadPorCorp();
+        actualizarOpcionesUnidadAsignada();
+        actualizarOpcionesJerarquia();
+
+        function toggleBotonesJSON(forzarMostrar = null) {
+            const panel = document.getElementById("json-actions-panel");
+            const boton = document.getElementById("btn-toggle-json");
+            if (!panel || !boton) return;
+
+            const mostrar = forzarMostrar === null
+                ? !panel.classList.contains("visible")
+                : !!forzarMostrar;
+
+            panel.classList.toggle("visible", mostrar);
+            boton.classList.toggle("active", mostrar);
+            boton.innerText = mostrar ? "⚙️ Ocultar JSON" : "⚙️ Mostrar JSON";
+        }
+
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,204 @@
+{
+  "sistema": "C5 911 - Panel Operativo en Tiempo Real",
+  "descripcion": "Respaldo completo de elementos, mandos, unidades, turnos y asignaciones.",
+  "fechaExportacion": "26/6/2026, 11:33:21 p.m.",
+  "fechaExportacionISO": "2026-06-27T05:33:21.876Z",
+  "totalRegistros": 16,
+  "resumenPorCorporacion": {
+    "SPM": {
+      "total": 6,
+      "elementos": 3,
+      "unidades": 3
+    },
+    "PC": {
+      "total": 5,
+      "elementos": 3,
+      "unidades": 2
+    },
+    "TRVM": {
+      "total": 5,
+      "elementos": 3,
+      "unidades": 2
+    }
+  },
+  "registros": [
+    {
+      "corp": "SPM",
+      "tipo": "elemento",
+      "jerarquia": "COMISARIO",
+      "guardia": "",
+      "nombre": "EDGARDO VALDEZ MANZO",
+      "contacto": "993 112 3456",
+      "inicioTurno": "",
+      "unidadAsignada": "BASE",
+      "unidadAsignadaNombre": "BASE"
+    },
+    {
+      "corp": "SPM",
+      "tipo": "elemento",
+      "nombre": "MELISSA GUADALUPE GARCIA RIVERA",
+      "guardia": "A",
+      "jerarquia": "CABO",
+      "contacto": "917 108 2130",
+      "inicioTurno": "2026-06-25T08:00",
+      "unidadAsignada": "BASE",
+      "unidadAsignadaNombre": "BASE / SIN UNIDAD"
+    },
+    {
+      "corp": "PC",
+      "tipo": "elemento",
+      "jerarquia": "DIRECTOR GENERAL PC",
+      "guardia": "",
+      "nombre": "ING. MANUEL LÓPEZ GÓMEZ",
+      "contacto": "993 556 7890",
+      "inicioTurno": "",
+      "unidadAsignada": "BASE",
+      "unidadAsignadaNombre": "BASE"
+    },
+    {
+      "corp": "PC",
+      "tipo": "unidad",
+      "tipoUnidad": "ambulancia",
+      "indicativo": "FOM -PC-021",
+      "nombre": "AMBULANCIA PC (FOM -PC-021)",
+      "guardia": "",
+      "jerarquia": "",
+      "contacto": "",
+      "inicioTurno": ""
+    },
+    {
+      "corp": "TRVM",
+      "tipo": "elemento",
+      "jerarquia": "DIRECTOR TRVM",
+      "guardia": "",
+      "nombre": "JOSE JIMENEZ",
+      "contacto": "917 126 2438",
+      "inicioTurno": "",
+      "unidadAsignada": "BASE",
+      "unidadAsignadaNombre": "BASE"
+    },
+    {
+      "corp": "TRVM",
+      "tipo": "elemento",
+      "nombre": "JAIME MORALES URBINA",
+      "guardia": "B",
+      "jerarquia": "OFICIAL DE TRANSITO",
+      "contacto": "936 100 7890",
+      "inicioTurno": "2026-06-25T04:00",
+      "unidadAsignada": "TRVM|movil|P-015|UNIDAD MÓVIL TRÁNSITO (P-015)",
+      "unidadAsignadaNombre": "UNIDAD MÓVIL TRÁNSITO (P-015)"
+    },
+    {
+      "corp": "TRVM",
+      "tipo": "elemento",
+      "nombre": "JUAN CARLOS JIMENEZ RODAS",
+      "guardia": "A",
+      "jerarquia": "OFICIAL DE TRANSITO",
+      "contacto": "917 125 3746",
+      "inicioTurno": "2026-06-24T08:00",
+      "unidadAsignada": "TRVM|moto|SIN NÚMERO|MOTOPATRULLA TRÁNSITO",
+      "unidadAsignadaNombre": "MOTOPATRULLA TRÁNSITO"
+    },
+    {
+      "corp": "PC",
+      "tipo": "unidad",
+      "tipoUnidad": "movil",
+      "indicativo": "FOM-PC-03",
+      "nombre": "UNIDAD MÓVIL PC (FOM-PC-03)",
+      "guardia": "",
+      "jerarquia": "",
+      "contacto": "",
+      "inicioTurno": ""
+    },
+    {
+      "corp": "TRVM",
+      "tipo": "unidad",
+      "nombre": "UNIDAD MÓVIL TRÁNSITO (P-015)",
+      "contacto": "",
+      "jerarquia": "",
+      "guardia": "",
+      "inicioTurno": "",
+      "tipoUnidad": "movil",
+      "indicativo": "P-015"
+    },
+    {
+      "corp": "TRVM",
+      "tipo": "unidad",
+      "tipoUnidad": "moto",
+      "indicativo": "SIN NÚMERO",
+      "nombre": "MOTOPATRULLA TRÁNSITO",
+      "guardia": "",
+      "jerarquia": "",
+      "contacto": "",
+      "inicioTurno": ""
+    },
+    {
+      "corp": "SPM",
+      "tipo": "unidad",
+      "tipoUnidad": "moto",
+      "indicativo": "SIN NÚMERO",
+      "nombre": "MOTOPATRULLA POLICIAL",
+      "guardia": "",
+      "jerarquia": "",
+      "contacto": "",
+      "inicioTurno": ""
+    },
+    {
+      "corp": "SPM",
+      "tipo": "elemento",
+      "nombre": "MONSERRAT DE LOS ANGELES HERNANDEZ MADRIGAL",
+      "guardia": "B",
+      "jerarquia": "CABO",
+      "contacto": "993 701 2459",
+      "inicioTurno": "2026-06-26T08:00",
+      "unidadAsignada": "BASE",
+      "unidadAsignadaNombre": "BASE / SIN UNIDAD"
+    },
+    {
+      "corp": "SPM",
+      "tipo": "unidad",
+      "tipoUnidad": "moto",
+      "indicativo": "SIN NÚMERO",
+      "nombre": "MOTOPATRULLA POLICIAL",
+      "guardia": "",
+      "jerarquia": "",
+      "contacto": "",
+      "inicioTurno": ""
+    },
+    {
+      "corp": "PC",
+      "tipo": "elemento",
+      "nombre": "AMADO JAIR PADRON",
+      "sexo": "hombre",
+      "guardia": "A",
+      "jerarquia": "OPERADOR-MEDICA",
+      "contacto": "17 118 6272",
+      "inicioTurno": "2026-06-26T08:00",
+      "unidadAsignada": "PC|ambulancia|FO-PC-021|AMBULANCIA PC (FO-PC-021)",
+      "unidadAsignadaNombre": "🚑 AMBULANCIA PC (FO-PC-021)"
+    },
+    {
+      "corp": "SPM",
+      "tipo": "unidad",
+      "tipoUnidad": "movil",
+      "indicativo": "SPM-017",
+      "nombre": "UNIDAD MÓVIL POLICÍA (SPM-017)",
+      "guardia": "",
+      "jerarquia": "",
+      "contacto": "",
+      "inicioTurno": ""
+    },
+    {
+      "corp": "PC",
+      "tipo": "elemento",
+      "nombre": "MOISES DE JESUS GARCIA HERNANDEZ",
+      "sexo": "hombre",
+      "guardia": "B",
+      "jerarquia": "OPERADOR-MOVIL",
+      "contacto": "961 372 7059",
+      "inicioTurno": "2026-06-27T20:05",
+      "unidadAsignada": "PC|movil|FOM-PC-03|UNIDAD MÓVIL PC (FOM-PC-03)",
+      "unidadAsignadaNombre": "🚔 UNIDAD MÓVIL PC (FOM-PC-03)"
+    }
+  ]
+}
